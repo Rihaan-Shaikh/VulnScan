@@ -115,8 +115,8 @@ class ReportDataCollector:
                     finding_map[rem.finding_id]["remediations"].append({
                         "id": str(rem.id),
                         "explanation": rem.explanation,
-                        "suggested_patch": rem.suggested_patch,
-                        "confidence_score": rem.confidence_score,
+                        "suggested_patch": rem.diff_content,
+                        "confidence_score": rem.confidence,
                         "status": rem.status.value if hasattr(rem.status, "value") else str(rem.status),
                         "validation_status": val_status,
                         "created_at": rem.created_at.isoformat() if rem.created_at else None,

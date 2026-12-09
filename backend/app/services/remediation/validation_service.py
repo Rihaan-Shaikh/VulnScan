@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.exceptions import NotFoundError, ValidationError
 from backend.app.models.finding import Finding
+from backend.app.models.project import Project
 from backend.app.models.remediation import Remediation, RemediationValidation
 from backend.app.models.scan import Scan
 from backend.app.models.source_snapshot import SourceSnapshot
@@ -230,11 +231,17 @@ class ValidationService:
 
             # ── 7. Verification Scan Orchestration ────────────────────
             logs.append("[Stage 7: Verification Scan] Registering targeted verification scan...")
+            created_by_id = actor_id or remediation.created_by_user_id
+            if created_by_id is None:
+                project = await self.db.get(Project, finding.project_id)
+                created_by_id = project.owner_id if project else None
+
             v_scan = Scan(
                 id=uuid.uuid4(),
                 project_id=finding.project_id,
                 organization_id=finding.organization_id,
                 source_snapshot_id=snapshot.id,
+                created_by=created_by_id,
                 status="completed",
                 progress=100.0,
                 current_stage="completed",
@@ -263,7 +270,13 @@ class ValidationService:
             # Authoritative lifecycle transition via FindingLifecycleService
             # Move from current status to FIXED, then VERIFIED
             curr = finding.status
-            if curr in ("OPEN", "CONFIRMED", "IN_PROGRESS"):
+            if curr in ("OPEN", "CONFIRMED", "REOPENED"):
+                await self.lifecycle_service.transition_status(
+                    finding, "IN_PROGRESS", actor_id=actor_id, reason="Remediation validation started"
+                )
+                curr = "IN_PROGRESS"
+
+            if curr == "IN_PROGRESS":
                 await self.lifecycle_service.transition_status(
                     finding, "FIX_PROPOSED", actor_id=actor_id, reason="Remediation generated and validated"
                 )
