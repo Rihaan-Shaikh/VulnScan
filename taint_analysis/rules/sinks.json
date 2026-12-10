@@ -1,5 +1,5 @@
 {
-  "_comment": "Dangerous C/C++ API sinks by vulnerability category",
+  "_comment": "Dangerous C/C++, Python, JS/TS, React/React Native, and SQL API sinks by vulnerability category",
   "buffer_overflow": [
     "strcpy", "strcat", "sprintf",
     "gets", "memcpy", "memmove", "bcopy",
@@ -15,7 +15,26 @@
     "execveat", "fexecve",
     "posix_spawn", "wordexp",
     "ShellExecute", "CreateProcess",
-    "sh", "bash", "cmd"
+    "sh", "bash", "cmd",
+    "os.system", "os.popen", "subprocess.run", "subprocess.Popen", "subprocess.call",
+    "child_process.exec", "child_process.execSync", "child_process.spawn", "execSync", "spawnSync"
+  ],
+  "code_injection": [
+    "eval", "exec", "Function", "new Function",
+    "setTimeout", "setInterval",
+    "vm.runInNewContext", "vm.runInThisContext",
+    "pickle.loads", "yaml.load", "marshal.loads"
+  ],
+  "xss": [
+    "dangerouslySetInnerHTML",
+    "innerHTML", "outerHTML",
+    "document.write", "document.writeln",
+    "insertAdjacentHTML", "eval"
+  ],
+  "open_redirect": [
+    "Linking.openURL", "openURL",
+    "window.open", "location.assign", "location.replace",
+    "res.redirect", "router.push", "router.replace"
   ],
   "format_string": [
     "printf", "fprintf", "sprintf", "snprintf",
@@ -27,13 +46,17 @@
     "access", "stat", "lstat", "fstat",
     "mkdir", "rmdir", "unlink", "remove",
     "rename", "chmod", "chown",
-    "opendir", "readdir"
+    "opendir", "readdir",
+    "fs.writeFile", "fs.writeFileSync", "fs.readFile", "fs.readFileSync",
+    "res.sendFile", "send_file", "path.join", "path.resolve"
   ],
   "sql_injection": [
     "mysql_query", "mysql_real_query",
     "sqlite3_exec", "sqlite3_prepare",
     "PQexec", "PQexecParams",
-    "OCIStmtPrepare", "SQLExecDirect"
+    "OCIStmtPrepare", "SQLExecDirect",
+    "execute_query", "cursor.execute", "db.execute", "db.query",
+    "sequelize.query", "knex.raw", "prisma.$queryRawUnsafe"
   ],
   "heap_overflow": [
     "malloc", "realloc", "calloc",

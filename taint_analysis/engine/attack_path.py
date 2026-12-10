@@ -140,7 +140,7 @@ class AttackPathExtractor:
             source_category=str(source_attrs.get("source_category", "")),
             source_code=str(source_attrs.get("CODE") or source_attrs.get("code", "")),
             sink_code=str(sink_attrs.get("CODE") or sink_attrs.get("code", "")),
-            source_line=source_attrs.get("lineNumber") or source_attrs.get("line_number"),
-            sink_line=sink_attrs.get("lineNumber") or sink_attrs.get("line_number"),
-            filename=sink_attrs.get("filename") or source_attrs.get("filename"),
+            source_line=source_attrs.get("lineNumber") or source_attrs.get("line_number") or source_attrs.get("line"),
+            sink_line=sink_attrs.get("lineNumber") or sink_attrs.get("line_number") or sink_attrs.get("line"),
+            filename=sink_attrs.get("filename") or sink_attrs.get("path") or source_attrs.get("filename") or source_attrs.get("path"),
         )

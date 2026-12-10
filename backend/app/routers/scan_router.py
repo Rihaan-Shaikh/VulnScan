@@ -209,6 +209,32 @@ async def get_artifact_download(
     )
 
 
+@router.get("/{scan_id}/artifacts/{artifact_id}/graph", summary="Inspect canonical graph artifact subgraph")
+async def get_artifact_graph_preview(
+    scan_id: str,
+    artifact_id: uuid.UUID,
+    file: str | None = Query(default=None, description="Filter nodes by relative file path"),
+    search: str | None = Query(default=None, description="Filter nodes by substring"),
+    limit: int = Query(default=250, ge=10, le=1000, description="Max nodes to return"),
+    scan_context: tuple[Scan, Project, OrganizationMember] = Depends(require_scan_access),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve a bounded, filterable subgraph of a canonical graph artifact for interactive UI visualization."""
+    scan, _, _ = scan_context
+    service = ScanService(db)
+    graph_data = await service.get_artifact_graph_preview(
+        scan.id,
+        artifact_id,
+        file_filter=file,
+        search=search,
+        limit=limit,
+    )
+    return success_response(
+        data=graph_data,
+        message="Graph artifact preview retrieved",
+    )
+
+
 @router.get("/{scan_id}/taint-evidence", summary="Get static analysis taint evidence")
 async def get_taint_evidence(
     scan_id: str,

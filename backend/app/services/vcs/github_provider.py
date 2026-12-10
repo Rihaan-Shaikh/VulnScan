@@ -212,36 +212,43 @@ class GitHubProvider(RepositoryProvider):
         commit_info = await self.fetch_latest_commit(repo_url, branch, token)
         ref = commit_sha or commit_info["commit_sha"] or branch
 
-        # Try downloading tarball/zipball directly from GitHub API
+        # Try downloading zipball directly from GitHub API and repacking in-memory
         try:
             zipball_url = f"https://api.github.com/repos/{owner}/{repo}/zipball/{ref}"
-            async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=180.0, follow_redirects=True) as client:
                 resp = await client.get(zipball_url, headers=self._get_headers(token))
                 if resp.status_code == 200 and len(resp.content) > 0:
-                    # Strip the top-level directory wrapper that GitHub injects into zipballs
-                    temp_extract = Path(tempfile.mkdtemp(prefix="gh_strip_"))
-                    try:
-                        raw_zip = io.BytesIO(resp.content)
-                        with zipfile.ZipFile(raw_zip) as z:
-                            z.extractall(temp_extract)
+                    raw_zip = io.BytesIO(resp.content)
+                    target_zip_path.parent.mkdir(parents=True, exist_ok=True)
+                    with zipfile.ZipFile(raw_zip, "r") as z_in, zipfile.ZipFile(
+                        target_zip_path, "w", zipfile.ZIP_DEFLATED
+                    ) as z_out:
+                        infos = z_in.infolist()
+                        # Detect single top-level wrapper folder injected by GitHub
+                        top_prefixes = {
+                            info.filename.split("/", 1)[0]
+                            for info in infos
+                            if "/" in info.filename and info.filename.split("/", 1)[0]
+                        }
+                        strip_prefix = f"{next(iter(top_prefixes))}/" if len(top_prefixes) == 1 else ""
 
-                        # Find the single wrapper folder
-                        extracted_items = list(temp_extract.iterdir())
-                        source_root = extracted_items[0] if (len(extracted_items) == 1 and extracted_items[0].is_dir()) else temp_extract
+                        for info in infos:
+                            if info.is_dir():
+                                continue
+                            arc_p = info.filename
+                            if strip_prefix and arc_p.startswith(strip_prefix):
+                                arc_p = arc_p[len(strip_prefix):]
+                            if not arc_p:
+                                continue
+                            parts = arc_p.split("/")
+                            if any(
+                                p in {".git", "node_modules", "__pycache__", ".venv", "venv", ".pytest_cache"}
+                                for p in parts[:-1]
+                            ):
+                                continue
+                            z_out.writestr(arc_p, z_in.read(info.filename))
 
-                        target_zip_path.parent.mkdir(parents=True, exist_ok=True)
-                        with zipfile.ZipFile(target_zip_path, "w", zipfile.ZIP_DEFLATED) as z_out:
-                            for root, dirs, files in os.walk(source_root):
-                                if ".git" in dirs:
-                                    dirs.remove(".git")
-                                for f in files:
-                                    full_p = Path(root) / f
-                                    arc_p = full_p.relative_to(source_root).as_posix()
-                                    z_out.write(full_p, arc_p)
-
-                        return commit_info
-                    finally:
-                        shutil.rmtree(temp_extract, ignore_errors=True)
+                    return commit_info
         except Exception as api_exc:
             logger.warning("GitHub zipball API download fallback to git clone: {err}", err=str(api_exc))
 

@@ -28,8 +28,8 @@ class GitProvider(RepositoryProvider):
         env = os.environ.copy()
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_ASKPASS"] = "echo"
-        env["GIT_CONFIG_GLOBAL"] = "/dev/null"
-        env["GIT_CONFIG_SYSTEM"] = "/dev/null"
+        env["GIT_CONFIG_GLOBAL"] = os.devnull
+        env["GIT_CONFIG_SYSTEM"] = os.devnull
         return env
 
     def _format_url_with_auth(self, repo_url: str, token: str | None = None) -> str:
@@ -47,7 +47,7 @@ class GitProvider(RepositoryProvider):
         self, args: list[str], cwd: Path | None = None, token: str | None = None
     ) -> tuple[str, str]:
         """Execute git command with security flags and timeout."""
-        cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false"] + args
+        cmd = ["git", "-c", f"core.hooksPath={os.devnull}", "-c", "advice.detachedHead=false"] + args
         env = self._prepare_env(token)
 
         proc = await asyncio.create_subprocess_exec(
@@ -177,12 +177,12 @@ class GitProvider(RepositoryProvider):
                 "committed_at": datetime.fromtimestamp(timestamp, tz=timezone.utc),
             }
 
-            # 3. Package working tree into ZIP, strictly omitting .git
+            # 3. Package working tree into ZIP, strictly omitting .git and vendor dirs
             target_zip_path.parent.mkdir(parents=True, exist_ok=True)
+            ignored_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv", ".pytest_cache"}
             with zipfile.ZipFile(target_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                 for root, dirs, files in os.walk(clone_dir):
-                    if ".git" in dirs:
-                        dirs.remove(".git")
+                    dirs[:] = [d for d in dirs if d not in ignored_dirs]
                     for file in files:
                         full_path = Path(root) / file
                         arcname = full_path.relative_to(clone_dir).as_posix()

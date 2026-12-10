@@ -329,7 +329,51 @@ def test_taint_pipeline_service_generates_static_evidence(tmp_path: Path):
     payload = json.loads(file_bytes.decode("utf-8"))
     assert payload["schema_version"] == "1.0.0"
     assert "paths" in payload
+    assert len(payload["paths"]) >= 1
+    assert "taint_graph" in payload
+    assert len(payload["taint_graph"]["nodes"]) >= 2
     assert "taint_rules_version" in payload
+
+
+def test_taint_pipeline_detects_tsx_source_to_sink_flow(tmp_path: Path):
+    """Verify native DFG + taint rules detect JS/TSX source-to-sink flows and build taint_graph."""
+    source_dir = tmp_path / "tsx_src"
+    source_dir.mkdir()
+    (source_dir / "Reader.tsx").write_text(
+        "import { Linking } from 'react-native';\n"
+        "export function openComic(params) {\n"
+        "  const targetUrl = AsyncStorage.getItem('url');\n"
+        "  Linking.openURL(targetUrl);\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    workspace = tmp_path / "workspace_tsx"
+    scan_id = uuid.uuid4()
+    snapshot_id = uuid.uuid4()
+
+    static_service = StaticAnalysisService()
+    artifacts, cpg = static_service.analyze(
+        source_dir=source_dir,
+        workspace=workspace,
+        scan_id=scan_id,
+        snapshot_id=snapshot_id,
+    )
+    assert artifacts["AST"].node_count > 0
+
+    taint_meta = TaintPipelineService().run_taint_analysis(
+        cpg=cpg,
+        workspace=workspace,
+        scan_id=scan_id,
+        snapshot_id=snapshot_id,
+    )
+    payload = json.loads(taint_meta.artifact_path.read_bytes().decode("utf-8"))
+    assert payload["source_count"] >= 1
+    assert payload["sink_count"] >= 1
+    assert len(payload["paths"]) >= 1
+    assert payload["paths"][0]["source_file"] == "Reader.tsx"
+    assert payload["paths"][0]["sink_file"] == "Reader.tsx"
+    assert len(payload["taint_graph"]["edges"]) >= 1
 
 
 # ── 6. Scan Cancellation & Retry Tests ───────────────────────

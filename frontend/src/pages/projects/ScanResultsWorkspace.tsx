@@ -60,6 +60,7 @@ import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { VulnScanLogo } from '../../components/VulnScanLogo';
+import { GraphExplorer, type ExplorerRawNode, type ExplorerRawEdge } from '../../components/GraphExplorer';
 import { scanService } from '../../services/scanService';
 import { findingService } from '../../services/findingService';
 import { projectService } from '../../services/projectService';
@@ -68,6 +69,7 @@ import { teamService } from '../../services/teamService';
 import {
   Scan,
   AnalysisArtifact,
+  ArtifactGraphPreview,
   TaintEvidenceResponse,
   TaintPathEvidence,
   FindingListItem,
@@ -125,7 +127,7 @@ export default function ScanResultsWorkspace() {
   const [loadingSource, setLoadingSource] = useState(false);
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'findings' | 'graphs' | 'taint'>('findings');
   const [findingSubTab, setFindingSubTab] = useState<
-    'overview' | 'source' | 'taint' | 'graphs' | 'ai' | 'explanation' | 'remediation' | 'occurrences' | 'comments'
+    'overview' | 'source' | 'graphs' | 'ai' | 'explanation' | 'remediation' | 'occurrences' | 'comments'
   >('overview');
 
 
@@ -163,9 +165,15 @@ export default function ScanResultsWorkspace() {
   const [suppressType, setSuppressType] = useState<'FALSE_POSITIVE' | 'RISK_ACCEPTED' | 'SUPPRESSED'>('FALSE_POSITIVE');
   const [suppressReason, setSuppressReason] = useState('');
 
-  // Taint path selection
+  // Taint path selection & Graph Explorer state
   const [selectedTaintPath, setSelectedTaintPath] = useState<TaintPathEvidence | null>(null);
+  const [taintViewMode, setTaintViewMode] = useState<'graph' | 'trace'>('graph');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [inspectedArtifact, setInspectedArtifact] = useState<AnalysisArtifact | null>(null);
+  const [graphPreview, setGraphPreview] = useState<ArtifactGraphPreview | null>(null);
+  const [loadingGraphPreview, setLoadingGraphPreview] = useState(false);
+  const [graphFileFilter, setGraphFileFilter] = useState<string>('');
+  const [graphSearchFilter, setGraphSearchFilter] = useState<string>('');
 
   // ── Initial Data Fetching ───────────────────────────────────
   useEffect(() => {
@@ -582,6 +590,164 @@ export default function ScanResultsWorkspace() {
   const canonicalGraphs = artifacts.filter((a) => a.artifact_type !== 'TAINT');
 
   const taintArtifact = artifacts.find((a) => a.artifact_type === 'TAINT');
+
+  const isArtifactUnsupported = (artifact: AnalysisArtifact) =>
+    artifact.status === 'unsupported' ||
+    (artifact.artifact_type === 'PDG' &&
+      (artifact.tool_name === 'native_ast_analyzer' ||
+        (artifact.node_count === 0 && artifact.edge_count === 0)));
+
+  const loadGraphPreview = async (
+    artifact: AnalysisArtifact,
+    opts?: { file?: string; search?: string }
+  ) => {
+    if (!scanId || isArtifactUnsupported(artifact)) return;
+    setInspectedArtifact(artifact);
+    setLoadingGraphPreview(true);
+    try {
+      const preview = await scanService.getArtifactGraph(scanId, artifact.id, {
+        file: opts?.file !== undefined ? opts.file || undefined : undefined,
+        search: opts?.search !== undefined ? opts.search || undefined : undefined,
+        limit: 250,
+      });
+      setGraphPreview(preview);
+      if (opts?.file === undefined) {
+        setGraphFileFilter(preview.active_file || '');
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || `Failed to load ${artifact.artifact_type} graph`);
+    } finally {
+      setLoadingGraphPreview(false);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      activeWorkspaceTab === 'graphs' &&
+      !inspectedArtifact &&
+      !loadingGraphPreview &&
+      canonicalGraphs.length > 0
+    ) {
+      const preferred =
+        canonicalGraphs.find((g) => g.artifact_type === 'CPG' && !isArtifactUnsupported(g)) ||
+        canonicalGraphs.find((g) => !isArtifactUnsupported(g));
+      if (preferred) {
+        loadGraphPreview(preferred);
+      }
+    }
+  }, [activeWorkspaceTab, canonicalGraphs.length]);
+
+  const taintExplorerData = useMemo<{ nodes: ExplorerRawNode[]; edges: ExplorerRawEdge[] }>(() => {
+    if (taintEvidence?.taint_graph?.nodes && taintEvidence.taint_graph.nodes.length > 0) {
+      return {
+        nodes: taintEvidence.taint_graph.nodes,
+        edges: taintEvidence.taint_graph.edges || [],
+      };
+    }
+    const pathNodes = new Map<string, ExplorerRawNode>();
+    const pathEdges: ExplorerRawEdge[] = [];
+    for (const p of taintEvidence?.paths || []) {
+      if (p.steps && p.steps.length > 0) {
+        for (const s of p.steps) {
+          pathNodes.set(s.id, {
+            id: s.id,
+            label: s.label,
+            name: s.name || undefined,
+            code: s.code,
+            path: s.path,
+            line: s.line,
+            role: s.role,
+            is_source: s.role === 'source',
+            is_sink: s.role === 'sink',
+            is_sanitized: s.role === 'sanitizer',
+            is_tainted: true,
+            source_category: s.role === 'source' ? p.source_category : undefined,
+            sink_category: s.role === 'sink' ? p.sink_category : undefined,
+          });
+        }
+        for (let i = 0; i < p.steps.length - 1; i++) {
+          pathEdges.push({
+            source: p.steps[i].id,
+            target: p.steps[i + 1].id,
+            label: 'TAINT_FLOW',
+            on_attack_path: true,
+          });
+        }
+      } else if (p.nodes && p.nodes.length > 0) {
+        p.nodes.forEach((nid, idx) => {
+          const isSrc = idx === 0;
+          const isSnk = idx === p.nodes.length - 1;
+          pathNodes.set(nid, {
+            id: nid,
+            label: isSrc ? 'SOURCE' : isSnk ? 'SINK' : 'STEP',
+            path: isSrc ? p.source_file : isSnk ? p.sink_file : undefined,
+            line: isSrc ? p.source_line : isSnk ? p.sink_line : undefined,
+            code: isSrc ? p.source_code : isSnk ? p.sink_code : undefined,
+            role: isSrc ? 'source' : isSnk ? 'sink' : 'tainted',
+            is_source: isSrc,
+            is_sink: isSnk,
+            is_tainted: true,
+          });
+          if (idx < p.nodes.length - 1) {
+            pathEdges.push({
+              source: nid,
+              target: p.nodes[idx + 1],
+              label: 'TAINT_FLOW',
+              on_attack_path: true,
+            });
+          }
+        });
+      }
+    }
+    return { nodes: Array.from(pathNodes.values()), edges: pathEdges };
+  }, [taintEvidence]);
+
+  const selectedPathExplorerData = useMemo<{ nodes: ExplorerRawNode[]; edges: ExplorerRawEdge[] }>(() => {
+    if (!selectedTaintPath) return { nodes: [], edges: [] };
+    if (selectedTaintPath.steps && selectedTaintPath.steps.length > 0) {
+      const nodes: ExplorerRawNode[] = selectedTaintPath.steps.map((s) => ({
+        id: s.id,
+        label: s.label,
+        name: s.name || undefined,
+        code: s.code,
+        path: s.path,
+        line: s.line,
+        role: s.role,
+        is_source: s.role === 'source',
+        is_sink: s.role === 'sink',
+        is_sanitized: s.role === 'sanitizer',
+        is_tainted: true,
+        source_category: s.role === 'source' ? selectedTaintPath.source_category : undefined,
+        sink_category: s.role === 'sink' ? selectedTaintPath.sink_category : undefined,
+      }));
+      const edges: ExplorerRawEdge[] = [];
+      for (let i = 0; i < selectedTaintPath.steps.length - 1; i++) {
+        edges.push({
+          source: selectedTaintPath.steps[i].id,
+          target: selectedTaintPath.steps[i + 1].id,
+          label: 'TAINT_FLOW',
+          on_attack_path: true,
+        });
+      }
+      return { nodes, edges };
+    }
+    const nodes: ExplorerRawNode[] = (selectedTaintPath.nodes || []).map((nid, idx, arr) => ({
+      id: nid,
+      label: idx === 0 ? 'SOURCE' : idx === arr.length - 1 ? 'SINK' : 'STEP',
+      path: idx === 0 ? selectedTaintPath.source_file : idx === arr.length - 1 ? selectedTaintPath.sink_file : undefined,
+      line: idx === 0 ? selectedTaintPath.source_line : idx === arr.length - 1 ? selectedTaintPath.sink_line : undefined,
+      code: idx === 0 ? selectedTaintPath.source_code : idx === arr.length - 1 ? selectedTaintPath.sink_code : undefined,
+      role: idx === 0 ? 'source' : idx === arr.length - 1 ? 'sink' : 'tainted',
+      is_source: idx === 0,
+      is_sink: idx === arr.length - 1,
+      is_tainted: true,
+    }));
+    const edges: ExplorerRawEdge[] = [];
+    for (let i = 0; i < nodes.length - 1; i++) {
+      edges.push({ source: nodes[i].id, target: nodes[i + 1].id, label: 'TAINT_FLOW', on_attack_path: true });
+    }
+    return { nodes, edges };
+  }, [selectedTaintPath]);
 
   if (loading) {
     return (
@@ -1055,16 +1221,6 @@ export default function ScanResultsWorkspace() {
                         <FileCode2 className="w-3.5 h-3.5" /> Source Code
                       </button>
                       <button
-                        onClick={() => setFindingSubTab('taint')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'taint'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        <Layers className="w-3.5 h-3.5" /> Taint Flow
-                      </button>
-                      <button
                         onClick={() => setFindingSubTab('graphs')}
                         className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
                           findingSubTab === 'graphs'
@@ -1262,63 +1418,7 @@ export default function ScanResultsWorkspace() {
                       </div>
                     )}
 
-                    {/* Sub-tab 3: Taint Flow */}
-                    {findingSubTab === 'taint' && (
-                      <div className="space-y-3 text-xs">
-                        {findingDetail.latest_occurrence?.taint_evidence_ref ? (
-                          <div className="space-y-3">
-                            <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
-                              Data Flow & Propagation Trace
-                            </span>
-                            <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
-                              <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block mb-0.5">
-                                Untrusted Input Source
-                              </span>
-                              <div className="font-mono text-foreground">
-                                {findingDetail.latest_occurrence.taint_evidence_ref.source_file}:
-                                {findingDetail.latest_occurrence.taint_evidence_ref.source_line}
-                              </div>
-                            </div>
-
-                            {/* Sequence */}
-                            {findingDetail.latest_occurrence.taint_evidence_ref.nodes?.length > 2 && (
-                              <div className="pl-6 border-l-2 border-dashed border-border/60 space-y-1.5 my-2">
-                                <span className="text-[10px] uppercase font-semibold text-muted-foreground">
-                                  Intermediate Taint Propagation (
-                                  {findingDetail.latest_occurrence.taint_evidence_ref.nodes.length - 2} steps)
-                                </span>
-                                {findingDetail.latest_occurrence.taint_evidence_ref.nodes
-                                  .slice(1, -1)
-                                  .map((node: string, i: number) => (
-                                    <div
-                                      key={i}
-                                      className="font-mono text-muted-foreground bg-muted/20 px-2 py-1 rounded border border-border/40 truncate"
-                                    >
-                                      Step {i + 1}: {node}
-                                    </div>
-                                  ))}
-                              </div>
-                            )}
-
-                            <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
-                              <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block mb-0.5">
-                                Execution Sink
-                              </span>
-                              <div className="font-mono text-foreground">
-                                {findingDetail.latest_occurrence.taint_evidence_ref.sink_file}:
-                                {findingDetail.latest_occurrence.taint_evidence_ref.sink_line}
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="p-8 text-center text-xs text-muted-foreground border border-border/40 rounded-lg">
-                            No active taint flow propagation path correlated with this finding.
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Sub-tab 4: Canonical Graph Evidence */}
+                    {/* Sub-tab 3: Canonical Graph Evidence */}
                     {findingSubTab === 'graphs' && (
                       <div className="space-y-3 text-xs">
                         <span className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider block">
@@ -1357,14 +1457,27 @@ export default function ScanResultsWorkspace() {
                                     Fallback
                                   </span>
                                 ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleDownloadArtifact(g)}
-                                    className="h-7 px-2 text-[11px]"
-                                  >
-                                    <Download className="w-3 h-3 mr-1" /> JSON
-                                  </Button>
+                                  <div className="flex items-center gap-1.5">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setActiveWorkspaceTab('graphs');
+                                        loadGraphPreview(g);
+                                      }}
+                                      className="h-7 px-2 text-[11px]"
+                                    >
+                                      <Network className="w-3 h-3 mr-1" /> Inspect
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleDownloadArtifact(g)}
+                                      className="h-7 px-2 text-[11px]"
+                                    >
+                                      <Download className="w-3 h-3 mr-1" /> JSON
+                                    </Button>
+                                  </div>
                                 )}
                               </div>
                             );
@@ -2183,99 +2296,286 @@ export default function ScanResultsWorkspace() {
       {/* ── TAB 2: CANONICAL GRAPHS ──────────────────────────── */}
       {activeWorkspaceTab === 'graphs' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-lg bg-card/50 border border-border text-xs text-muted-foreground leading-relaxed">
-            <span className="font-semibold text-foreground block mb-1">
-              Canonical Graph Pipeline
-            </span>
-            These program graphs are generated deterministically during scan processing and stored in
-            MinIO object storage. The AI Inference Provider consumes these exact canonical artifacts.
+          <div className="p-4 rounded-lg bg-card/50 border border-border text-xs text-muted-foreground leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="font-semibold text-foreground block mb-1">
+                Canonical Graph Pipeline &amp; Interactive Explorer
+              </span>
+              Select any canonical program graph below to inspect nodes, edges, and call/data relationships interactively, or download the raw JSON artifact.
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
             {canonicalGraphs.map((artifact) => {
-              const isUnsupported =
-                artifact.status === 'unsupported' ||
-                (artifact.artifact_type === 'PDG' &&
-                  (artifact.tool_name === 'native_ast_analyzer' ||
-                    (artifact.node_count === 0 && artifact.edge_count === 0)));
+              const isUnsupported = isArtifactUnsupported(artifact);
+              const isInspecting = inspectedArtifact?.id === artifact.id;
 
               return (
-                <Card key={artifact.id} className="p-4 border-border/80 flex flex-col justify-between">
+                <Card
+                  key={artifact.id}
+                  onClick={() => {
+                    if (!isUnsupported) loadGraphPreview(artifact);
+                  }}
+                  className={`p-3.5 border transition-all flex flex-col justify-between ${
+                    isUnsupported
+                      ? 'border-border/60 opacity-75'
+                      : isInspecting
+                        ? 'border-primary bg-primary/5 shadow-md cursor-pointer'
+                        : 'border-border/80 hover:border-primary/50 cursor-pointer'
+                  }`}
+                >
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-foreground">{artifact.artifact_type}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-foreground">{artifact.artifact_type}</span>
                       {isUnsupported ? (
-                        <Badge variant="warning" className="text-[10px] font-semibold text-amber-400 border-amber-500/30 bg-amber-500/10">
+                        <Badge variant="warning" className="text-[9px] font-semibold text-amber-400 border-amber-500/30 bg-amber-500/10">
                           UNSUPPORTED
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">
-                          {artifact.schema_version}
+                        <Badge variant={isInspecting ? 'default' : 'outline'} className="text-[9px]">
+                          {isInspecting ? 'VIEWING' : artifact.schema_version}
                         </Badge>
                       )}
                     </div>
 
                     {isUnsupported ? (
-                      <div className="p-3 rounded-md bg-amber-500/5 border border-amber-500/20 text-xs text-amber-300/90 leading-relaxed">
-                        <p className="font-semibold text-amber-400 mb-1">Joern Backend Required</p>
-                        <p>
-                          PDG generation requires the Joern analysis backend. The current native analyzer does not provide
-                          control/data-dependence analysis.
-                        </p>
-                        <div className="mt-2 text-[10px] font-mono text-muted-foreground">
-                          Engine: {artifact.tool_name || 'native_ast_analyzer'}
-                        </div>
+                      <div className="text-[11px] text-amber-300/90 leading-snug">
+                        Requires Joern backend (native fallback does not emit PDG).
                       </div>
                     ) : (
-                      <div className="space-y-1 text-xs text-muted-foreground font-mono">
-                        <div>Nodes: {artifact.node_count}</div>
-                        <div>Edges: {artifact.edge_count}</div>
+                      <div className="space-y-0.5 text-[11px] text-muted-foreground font-mono">
+                        <div>Nodes: {artifact.node_count.toLocaleString()}</div>
+                        <div>Edges: {artifact.edge_count.toLocaleString()}</div>
                         <div>Size: {(artifact.size_bytes / 1024).toFixed(1)} KB</div>
-                        <div>Tool: {artifact.tool_name} ({artifact.tool_version})</div>
                       </div>
                     )}
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-border/60">
+                  <div className="pt-2.5 mt-2.5 border-t border-border/60 flex items-center gap-1.5">
                     {isUnsupported ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full gap-1.5 opacity-50 cursor-not-allowed text-xs text-muted-foreground"
+                        className="w-full h-7 text-[11px] opacity-50 cursor-not-allowed"
                         disabled
                       >
-                        Download Unavailable
+                        Unavailable
                       </Button>
                     ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full gap-1.5"
-                        disabled={downloadingId === artifact.id}
-                        onClick={() => handleDownloadArtifact(artifact)}
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        {downloadingId === artifact.id ? 'Downloading...' : 'Download Canonical JSON'}
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant={isInspecting ? 'default' : 'outline'}
+                          className="flex-1 h-7 px-2 text-[11px] gap-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            loadGraphPreview(artifact);
+                          }}
+                        >
+                          <Network className="w-3 h-3" /> Inspect
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px]"
+                          title="Download Canonical JSON"
+                          disabled={downloadingId === artifact.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownloadArtifact(artifact);
+                          }}
+                        >
+                          <Download className="w-3 h-3" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </Card>
               );
             })}
           </div>
+
+          {/* Interactive Graph Canvas */}
+          {inspectedArtifact && (
+            <Card className="p-4 border-border/80 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border/60">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-foreground">
+                      {inspectedArtifact.artifact_type} Interactive View
+                    </h3>
+                    {graphPreview && (
+                      <Badge variant="outline" className="text-[10px] font-mono">
+                        Showing {graphPreview.nodes.length} / {graphPreview.total_nodes.toLocaleString()} nodes •{' '}
+                        {graphPreview.edges.length} edges
+                      </Badge>
+                    )}
+                    {graphPreview?.truncated && (
+                      <Badge variant="warning" className="text-[10px] text-amber-300 border-amber-500/30 bg-amber-500/10">
+                        Capped at 250 nodes — filter by file
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+                    Engine: {inspectedArtifact.tool_name} ({inspectedArtifact.tool_version})
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {graphPreview?.files && graphPreview.files.length > 0 && (
+                    <select
+                      value={graphFileFilter}
+                      onChange={(e) => {
+                        const nextFile = e.target.value;
+                        setGraphFileFilter(nextFile);
+                        loadGraphPreview(inspectedArtifact, {
+                          file: nextFile,
+                          search: graphSearchFilter,
+                        });
+                      }}
+                      className="h-8 px-2.5 rounded-md border border-border bg-background text-xs text-foreground font-mono max-w-[260px]"
+                    >
+                      <option value="">All files (auto-capped)</option>
+                      {graphPreview.files.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div className="relative flex items-center">
+                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5" />
+                    <input
+                      type="text"
+                      value={graphSearchFilter}
+                      onChange={(e) => setGraphSearchFilter(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          loadGraphPreview(inspectedArtifact, {
+                            file: graphFileFilter,
+                            search: graphSearchFilter,
+                          });
+                        }
+                      }}
+                      placeholder="Filter node/code..."
+                      className="h-8 pl-8 pr-2.5 rounded-md border border-border bg-background text-xs text-foreground w-44 focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() =>
+                      loadGraphPreview(inspectedArtifact, {
+                        file: graphFileFilter,
+                        search: graphSearchFilter,
+                      })
+                    }
+                  >
+                    Apply
+                  </Button>
+                </div>
+              </div>
+
+              {loadingGraphPreview ? (
+                <div className="h-[540px] flex flex-col items-center justify-center rounded-xl border border-border/60 bg-slate-950/60 text-xs text-muted-foreground">
+                  <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin mb-3" />
+                  Loading {inspectedArtifact.artifact_type} subgraph...
+                </div>
+              ) : (
+                <GraphExplorer
+                  nodes={graphPreview?.nodes || []}
+                  edges={graphPreview?.edges || []}
+                  graphType={inspectedArtifact.artifact_type}
+                  height={540}
+                  defaultDirection="LR"
+                  emptyMessage="No nodes matched your file or search filter."
+                />
+              )}
+            </Card>
+          )}
         </div>
       )}
 
       {/* ── TAB 3: TAINT ANALYSIS ────────────────────────────── */}
       {activeWorkspaceTab === 'taint' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-lg bg-card/50 border border-border text-xs text-muted-foreground leading-relaxed">
-            <span className="font-semibold text-foreground block mb-1">
-              Data Flow & Taint Analysis
-            </span>
-            Interprocedural data flow tracking identifies untrusted external inputs propagating through
-            the code property graph to sensitive execution sinks.
+          <div className="p-4 rounded-lg bg-card/50 border border-border text-xs text-muted-foreground leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="font-semibold text-foreground block mb-1">
+                Data Flow &amp; Taint Analysis
+              </span>
+              Interprocedural data flow tracking identifies untrusted external inputs propagating through
+              the code property graph to sensitive execution sinks.
+            </div>
+
+            {taintEvidence && taintEvidence.status === 'ready' && (
+              <div className="flex bg-muted/40 p-1 rounded-lg border border-border/80 shrink-0 self-start">
+                <button
+                  type="button"
+                  onClick={() => setTaintViewMode('graph')}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
+                    taintViewMode === 'graph'
+                      ? 'bg-background text-foreground shadow-sm font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Network className="w-3.5 h-3.5" /> Interactive Graph
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTaintViewMode('trace')}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
+                    taintViewMode === 'trace'
+                      ? 'bg-background text-foreground shadow-sm font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" /> Path Traces ({taintEvidence.paths?.length || 0})
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Taint Detection Summary Cards */}
+          {taintEvidence && taintEvidence.status === 'ready' && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <Card className="p-3 border-emerald-500/30 bg-emerald-500/5">
+                <span className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold block">
+                  Taint Sources
+                </span>
+                <span className="text-xl font-bold text-foreground mt-0.5 block">
+                  {taintEvidence.source_count ?? 0}
+                </span>
+              </Card>
+              <Card className="p-3 border-rose-500/30 bg-rose-500/5">
+                <span className="text-[10px] uppercase tracking-wider text-rose-400 font-semibold block">
+                  Dangerous Sinks
+                </span>
+                <span className="text-xl font-bold text-foreground mt-0.5 block">
+                  {taintEvidence.sink_count ?? 0}
+                </span>
+              </Card>
+              <Card className="p-3 border-cyan-500/30 bg-cyan-500/5">
+                <span className="text-[10px] uppercase tracking-wider text-cyan-400 font-semibold block">
+                  Sanitizers
+                </span>
+                <span className="text-xl font-bold text-foreground mt-0.5 block">
+                  {taintEvidence.sanitizer_count ?? 0}
+                </span>
+              </Card>
+              <Card className="p-3 border-amber-500/30 bg-amber-500/5">
+                <span className="text-[10px] uppercase tracking-wider text-amber-400 font-semibold block">
+                  Attack Paths
+                </span>
+                <span className="text-xl font-bold text-foreground mt-0.5 block">
+                  {taintEvidence.paths?.length ?? taintEvidence.attack_path_count ?? 0}
+                </span>
+              </Card>
+            </div>
+          )}
 
           {taintEvidence?.status === 'not_run' ? (
             <Card className="p-8 text-center space-y-2 border-border/60">
@@ -2295,73 +2595,213 @@ export default function ScanResultsWorkspace() {
               </p>
             </Card>
           ) : !taintEvidence?.paths || taintEvidence.paths.length === 0 ? (
-            <Card className="p-8 text-center space-y-3 border-border/60">
-              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 opacity-80" />
-              <h3 className="text-sm font-semibold text-foreground">
-                Taint analysis completed — no taint paths detected.
-              </h3>
-              <p className="text-xs text-muted-foreground max-w-lg mx-auto leading-relaxed">
-                Interprocedural data flow tracking analyzed reachable paths across the code property graph. No
-                direct propagation paths from untrusted external sources to sensitive execution sinks were identified
-                in this snapshot.
-              </p>
-              <div className="p-3 rounded-md bg-muted/20 border border-border/40 text-[11px] text-muted-foreground max-w-lg mx-auto text-left">
-                <span className="font-semibold text-foreground block mb-0.5">Truthfulness Note:</span>
-                Zero detected taint paths confirms the absence of source-to-sink data flows under the configured
-                taint ruleset. It does not imply that the project is completely secure or free from logic flaws,
-                insecure configuration, or pattern-based vulnerabilities.
+            <div className="space-y-4">
+              {taintExplorerData.nodes.length > 0 && (
+                <Card className="p-4 border-border/80 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">
+                        Detected Sources, Sinks &amp; Sanitizers
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground">
+                        No complete source-to-sink propagation path connected these nodes, shown below for inspection.
+                      </p>
+                    </div>
+                  </div>
+                  <GraphExplorer
+                    nodes={taintExplorerData.nodes}
+                    edges={taintExplorerData.edges}
+                    height={420}
+                    defaultDirection="LR"
+                  />
+                </Card>
+              )}
+
+              <Card className="p-8 text-center space-y-3 border-border/60">
+                <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 opacity-80" />
+                <h3 className="text-sm font-semibold text-foreground">
+                  Taint analysis completed — no taint paths detected.
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-lg mx-auto leading-relaxed">
+                  Interprocedural data flow tracking analyzed reachable paths across the code property graph. No
+                  direct propagation paths from untrusted external sources to sensitive execution sinks were identified
+                  in this snapshot.
+                </p>
+                <div className="p-3 rounded-md bg-muted/20 border border-border/40 text-[11px] text-muted-foreground max-w-lg mx-auto text-left">
+                  <span className="font-semibold text-foreground block mb-0.5">Truthfulness Note:</span>
+                  Zero detected taint paths confirms the absence of source-to-sink data flows under the configured
+                  taint ruleset. It does not imply that the project is completely secure or free from logic flaws,
+                  insecure configuration, or pattern-based vulnerabilities.
+                </div>
+              </Card>
+            </div>
+          ) : taintViewMode === 'graph' ? (
+            <Card className="p-4 border-border/80 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    Full Taint Propagation Graph
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Click any node to inspect file, line, code snippet, and taint role. Animated red edges mark exploitable attack paths.
+                  </p>
+                </div>
+                {taintArtifact && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs gap-1.5 self-start"
+                    onClick={() => handleDownloadArtifact(taintArtifact)}
+                  >
+                    <Download className="w-3.5 h-3.5" /> Export Taint JSON
+                  </Button>
+                )}
               </div>
+              <GraphExplorer
+                nodes={taintExplorerData.nodes}
+                edges={taintExplorerData.edges}
+                height={560}
+                defaultDirection="LR"
+              />
             </Card>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-5 space-y-2 max-h-[600px] overflow-y-auto">
+              <div className="lg:col-span-5 space-y-2 max-h-[650px] overflow-y-auto pr-1">
                 {taintEvidence.paths.map((path, idx) => {
                   const isSelected = selectedTaintPath === path;
                   return (
                     <div
-                      key={idx}
+                      key={path.path_id || idx}
                       onClick={() => setSelectedTaintPath(path)}
-                      className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                      className={`p-3 rounded-lg border cursor-pointer transition-all space-y-1.5 ${
                         isSelected
                           ? 'border-primary bg-primary/5'
                           : 'border-border/60 hover:border-border bg-card/20'
                       }`}
                     >
-                      <span className="text-xs font-semibold text-foreground block">
-                        Path #{idx + 1}: {path.source_file}:{path.source_line} → {path.sink_file}:{path.sink_line}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground font-mono mt-1 block">
-                        Propagation Steps: {path.nodes?.length || 0}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground truncate">
+                          Path #{idx + 1}: {path.sink_category || 'taint_flow'}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {path.severity && (
+                            <Badge
+                              variant={
+                                path.severity === 'CRITICAL' || path.severity === 'HIGH'
+                                  ? 'destructive'
+                                  : 'outline'
+                              }
+                              className="text-[9px] px-1.5 py-0"
+                            >
+                              {path.severity}
+                            </Badge>
+                          )}
+                          {path.risk_score != null && (
+                            <span className="text-[10px] font-mono text-amber-400">
+                              {Number(path.risk_score).toFixed(1)}/10
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-[11px] font-mono text-muted-foreground truncate">
+                        {path.source_file || 'unknown'}:{path.source_line ?? '?'} →{' '}
+                        {path.sink_file || 'unknown'}:{path.sink_line ?? '?'}
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                        <span>Hops: {path.length ?? (path.nodes?.length ? path.nodes.length - 1 : 0)}</span>
+                        {path.sanitized && (
+                          <span className="text-cyan-400">Sanitized</span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="lg:col-span-7">
+              <div className="lg:col-span-7 space-y-4">
                 {selectedTaintPath ? (
-                  <Card className="p-5 border-border space-y-4">
-                    <h3 className="text-sm font-bold text-foreground">Taint Trace Inspection</h3>
-                    <div className="space-y-3 text-xs font-mono">
-                      <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5">
-                        <span className="text-emerald-400 font-bold block mb-1">Source Origin</span>
-                        <div>{selectedTaintPath.source_file}:{selectedTaintPath.source_line}</div>
+                  <>
+                    <Card className="p-4 border-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-foreground">
+                          Attack Path Subgraph
+                        </h3>
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          {selectedTaintPath.source_category || 'source'} →{' '}
+                          {selectedTaintPath.sink_category || 'sink'}
+                        </span>
                       </div>
-                      {selectedTaintPath.nodes?.length > 2 && (
-                        <div className="pl-6 border-l-2 border-dashed border-border/60 space-y-1">
-                          {selectedTaintPath.nodes.slice(1, -1).map((node, i) => (
-                            <div key={i} className="p-1.5 rounded bg-muted/20 text-muted-foreground">
-                              Step {i + 1}: {node}
-                            </div>
-                          ))}
+                      <GraphExplorer
+                        nodes={selectedPathExplorerData.nodes}
+                        edges={selectedPathExplorerData.edges}
+                        height={300}
+                        defaultDirection="LR"
+                      />
+                    </Card>
+
+                    <Card className="p-5 border-border space-y-4">
+                      <h3 className="text-sm font-bold text-foreground">Taint Trace Inspection</h3>
+                      <div className="space-y-3 text-xs font-mono">
+                        <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 space-y-1">
+                          <span className="text-emerald-400 font-bold block">
+                            Source Origin ({selectedTaintPath.source_category || 'input'})
+                          </span>
+                          <div>
+                            {selectedTaintPath.source_file || 'unknown'}:{selectedTaintPath.source_line ?? '?'}
+                          </div>
+                          {selectedTaintPath.source_code && (
+                            <pre className="mt-1 p-1.5 rounded bg-slate-950/70 text-[11px] text-slate-200 overflow-x-auto">
+                              {selectedTaintPath.source_code}
+                            </pre>
+                          )}
                         </div>
-                      )}
-                      <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
-                        <span className="text-amber-400 font-bold block mb-1">Execution Sink</span>
-                        <div>{selectedTaintPath.sink_file}:{selectedTaintPath.sink_line}</div>
+
+                        {(selectedTaintPath.steps && selectedTaintPath.steps.length > 2) ? (
+                          <div className="pl-5 border-l-2 border-dashed border-border/60 space-y-1.5">
+                            {selectedTaintPath.steps.slice(1, -1).map((step, i) => (
+                              <div key={step.id || i} className="p-2 rounded bg-muted/20 border border-border/40">
+                                <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-0.5">
+                                  <span>
+                                    Step {i + 1} • {step.label}
+                                  </span>
+                                  <span>
+                                    {step.path || ''}{step.line != null ? `:${step.line}` : ''}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-foreground truncate">
+                                  {step.code || step.name || step.id}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          selectedTaintPath.nodes?.length > 2 && (
+                            <div className="pl-6 border-l-2 border-dashed border-border/60 space-y-1">
+                              {selectedTaintPath.nodes.slice(1, -1).map((node, i) => (
+                                <div key={i} className="p-1.5 rounded bg-muted/20 text-muted-foreground">
+                                  Step {i + 1}: {node}
+                                </div>
+                              ))}
+                            </div>
+                          )
+                        )}
+
+                        <div className="p-3 rounded-lg border border-rose-500/30 bg-rose-500/5 space-y-1">
+                          <span className="text-rose-400 font-bold block">
+                            Execution Sink ({selectedTaintPath.sink_category || 'sink'})
+                          </span>
+                          <div>
+                            {selectedTaintPath.sink_file || 'unknown'}:{selectedTaintPath.sink_line ?? '?'}
+                          </div>
+                          {selectedTaintPath.sink_code && (
+                            <pre className="mt-1 p-1.5 rounded bg-slate-950/70 text-[11px] text-slate-200 overflow-x-auto">
+                              {selectedTaintPath.sink_code}
+                            </pre>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  </>
                 ) : (
                   <div className="p-12 text-center text-xs text-muted-foreground border border-border/40 rounded-lg">
                     Select a taint path to inspect.

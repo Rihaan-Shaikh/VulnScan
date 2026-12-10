@@ -8,7 +8,10 @@
     "htmlspecialchars", "urlencode",
     "mysql_real_escape_string", "sqlite3_mprintf",
     "html_encode", "xml_encode",
-    "strip_tags", "filter_input"
+    "strip_tags", "filter_input",
+    "DOMPurify.sanitize", "encodeURIComponent", "encodeURI",
+    "escapeHtml", "validator.escape", "parseInt", "Number",
+    "shlex.quote", "bleach.clean", "html.escape", "markupsafe.escape"
   ],
   "safe_format_functions": [
     "snprintf", "vsnprintf", "strncat"

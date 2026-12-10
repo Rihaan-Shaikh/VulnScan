@@ -8,6 +8,7 @@ import {
   ScanStatusInfo,
   ScanStageRun,
   AnalysisArtifact,
+  ArtifactGraphPreview,
   TaintEvidenceResponse,
   PaginatedData,
 } from '../types';
@@ -81,6 +82,18 @@ export const scanService = {
       }
     );
     return response.data;
+  },
+
+  async getArtifactGraph(
+    scanId: string,
+    artifactId: string,
+    params?: { file?: string; search?: string; limit?: number }
+  ): Promise<ArtifactGraphPreview> {
+    const { data } = await apiClient.get<ArtifactGraphPreview>(
+      `/scans/${scanId}/artifacts/${artifactId}/graph`,
+      { params }
+    );
+    return data;
   },
 
 

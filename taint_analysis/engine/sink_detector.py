@@ -7,12 +7,14 @@
 
 from __future__ import annotations
 
+import re
+
 import networkx as nx
 from loguru import logger
 
 from taint_analysis.engine.rule_loader import RuleLoader
 
-_SINK_ELIGIBLE_LABELS = frozenset({"CALL"})
+_SINK_ELIGIBLE_LABELS = frozenset({"CALL", "Call", "STATEMENT"})
 
 
 class SinkDetector:
@@ -40,8 +42,22 @@ class SinkDetector:
             if node_label not in _SINK_ELIGIBLE_LABELS:
                 continue
 
-            name = self._extract_call_name(attrs)
-            matched, category = rules.is_sink(name)
+            if node_label == "STATEMENT":
+                code = str(attrs.get("CODE") or attrs.get("code") or "").strip()
+                if code.startswith(("import ", "export type ", "interface ", "type ")):
+                    continue
+                has_call_child = any(
+                    cpg.nodes[succ].get("label") in ("CALL", "Call")
+                    for _, succ in cpg.out_edges(node_id)
+                )
+                if has_call_child:
+                    continue
+                matched, category = self._match_code_sink(code, rules)
+            else:
+                name = self._extract_call_name(attrs)
+                matched, category = rules.is_sink(name)
+                if not matched and "." in name:
+                    matched, category = rules.is_sink(name.rsplit(".", 1)[-1])
 
             if matched:
                 cpg.nodes[node_id]["is_sink"] = True
@@ -60,3 +76,17 @@ class SinkDetector:
             attrs.get("CODE") or
             attrs.get("code") or ""
         ).split("(")[0].strip()
+
+    def _match_code_sink(self, code: str, rules: RuleLoader) -> tuple[bool, str | None]:
+        """Match high-signal sink expressions or property sinks using whole-word boundaries."""
+        if not code:
+            return False, None
+        for sink_name in rules.all_sinks:
+            if (
+                "." in sink_name
+                or sink_name in ("dangerouslySetInnerHTML", "innerHTML", "outerHTML", "insertAdjacentHTML")
+            ):
+                pattern = r"(?<![A-Za-z0-9_$])" + re.escape(sink_name) + r"(?![A-Za-z0-9_$])"
+                if re.search(pattern, code):
+                    return rules.is_sink(sink_name)
+        return False, None

@@ -184,6 +184,14 @@ class StaticAnalysisService:
 
     # ── Native Multi-Language Pipeline ─────────────────────
 
+    _IGNORED_DIRS = frozenset({
+        "node_modules", ".git", "dist", "build", ".expo", ".next",
+        "__pycache__", ".venv", "venv", ".pytest_cache", "coverage",
+    })
+    _IGNORED_FILES = frozenset({
+        "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "composer.lock", "poetry.lock",
+    })
+
     def _run_native_multilang_pipeline(
         self, source_dir: Path
     ) -> tuple[nx.DiGraph, nx.DiGraph, nx.DiGraph, nx.DiGraph, nx.DiGraph]:
@@ -192,12 +200,21 @@ class StaticAnalysisService:
         cfg_g = nx.DiGraph()
         pdg_g = nx.DiGraph()
         call_g = nx.DiGraph()
+        dfg_edges: list[tuple[str, str, dict[str, Any]]] = []
 
-        node_id_counter = 0
-
-        # Scan all text code files
-        valid_exts = {".py", ".js", ".ts", ".c", ".cpp", ".h", ".json", ".yaml", ".yml"}
-        files = [p for p in source_dir.rglob("*") if p.is_file() and p.suffix.lower() in valid_exts]
+        # Scan supported source files while skipping vendor/build directories and lockfiles
+        valid_exts = {
+            ".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+            ".c", ".cpp", ".h", ".hpp", ".java", ".go", ".php", ".rb",
+            ".json", ".yaml", ".yml",
+        }
+        files = [
+            p for p in source_dir.rglob("*")
+            if p.is_file()
+            and p.suffix.lower() in valid_exts
+            and p.name.lower() not in self._IGNORED_FILES
+            and not any(part in self._IGNORED_DIRS for part in p.relative_to(source_dir).parts)
+        ]
 
         for file_path in files:
             rel_path = str(file_path.relative_to(source_dir)).replace("\\", "/")
@@ -212,35 +229,65 @@ class StaticAnalysisService:
             call_g.add_node(file_node_id, label="SOURCE_FILE", path=rel_path, _layers=["CALL_GRAPH"])
 
             if file_path.suffix.lower() == ".py":
-                self._parse_python_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g)
+                self._parse_python_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g, dfg_edges)
             else:
-                self._parse_generic_source_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g)
+                self._parse_generic_source_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g, dfg_edges)
 
-        # Merge AST, CFG, PDG into unified CPG
+        # Merge AST, CFG, PDG into unified CPG, then enrich CPG with DFG data-flow edges
         cpg = self.cpg_builder.merge(ast_g, cfg_g, pdg_g)
+        for src, tgt, attrs in dfg_edges:
+            if cpg.has_node(src) and cpg.has_node(tgt) and src != tgt:
+                if not cpg.has_edge(src, tgt):
+                    edge_attrs = dict(attrs)
+                    edge_attrs.setdefault("layer", "DFG")
+                    edge_attrs["_layers"] = ["DFG"]
+                    cpg.add_edge(src, tgt, **edge_attrs)
         return ast_g, cfg_g, pdg_g, cpg, call_g
 
     def _parse_python_file(
-        self, content: str, rel_path: str, ast_g: nx.DiGraph, cfg_g: nx.DiGraph, pdg_g: nx.DiGraph, call_g: nx.DiGraph
+        self,
+        content: str,
+        rel_path: str,
+        ast_g: nx.DiGraph,
+        cfg_g: nx.DiGraph,
+        pdg_g: nx.DiGraph,
+        call_g: nx.DiGraph,
+        dfg_edges: list[tuple[str, str, dict[str, Any]]],
     ) -> None:
-        """Extract nodes & edges for Python files using Python AST."""
+        """Extract AST, CFG, CallGraph, and intra-file DFG edges for Python files."""
         try:
             tree = ast.parse(content)
         except Exception:
-            self._parse_generic_source_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g)
+            self._parse_generic_source_file(content, rel_path, ast_g, cfg_g, pdg_g, call_g, dfg_edges)
             return
+
+        lines = content.splitlines()
+        var_defs: dict[str, str] = {}
+
+        def _full_call_name(fn_node: ast.AST) -> str:
+            if isinstance(fn_node, ast.Name):
+                return fn_node.id
+            if isinstance(fn_node, ast.Attribute):
+                prefix = _full_call_name(fn_node.value)
+                return f"{prefix}.{fn_node.attr}" if prefix else fn_node.attr
+            return ""
+
+        def _collect_names(expr: ast.AST) -> list[str]:
+            return [n.id for n in ast.walk(expr) if isinstance(n, ast.Name)]
 
         def visit_node(node: ast.AST, parent_id: str | None = None) -> str:
             node_id = f"{rel_path}:{node.__class__.__name__}_{id(node)}"
             label = node.__class__.__name__
             lineno = getattr(node, "lineno", 1)
             col_offset = getattr(node, "col_offset", 0)
+            line_code = lines[lineno - 1].strip()[:120] if 1 <= lineno <= len(lines) else ""
 
-            props = {
+            props: dict[str, Any] = {
                 "label": label,
                 "path": rel_path,
                 "line": lineno,
                 "col": col_offset,
+                "code": line_code,
                 "_layers": ["AST"],
             }
 
@@ -249,35 +296,64 @@ class StaticAnalysisService:
                 props["label"] = "METHOD"
                 func_node_id = f"{rel_path}::{node.name}"
                 call_g.add_node(func_node_id, label="METHOD", name=node.name, path=rel_path, line=lineno)
+                for arg in node.args.args:
+                    arg_id = f"{rel_path}:param:{node.name}:{arg.arg}_{lineno}"
+                    ast_g.add_node(
+                        arg_id,
+                        label="PARAM",
+                        name=arg.arg,
+                        code=arg.arg,
+                        path=rel_path,
+                        line=lineno,
+                        _layers=["AST"],
+                    )
+                    ast_g.add_edge(node_id, arg_id, label="AST", layer="AST")
+                    var_defs[arg.arg] = arg_id
 
             if isinstance(node, ast.Name):
                 props["name"] = node.id
             elif isinstance(node, ast.Constant):
                 props["value"] = str(node.value)
+            elif isinstance(node, ast.Call):
+                call_name = _full_call_name(node.func)
+                if call_name:
+                    props["label"] = "CALL"
+                    props["name"] = call_name
+                    call_id = f"{rel_path}:call:{call_name}:{lineno}:{id(node)}"
+                    call_g.add_node(call_id, label="CALL", name=call_name, path=rel_path, line=lineno)
+                    if parent_id:
+                        call_g.add_edge(parent_id, call_id, label="CALLS")
+                    for arg_expr in node.args:
+                        for vname in _collect_names(arg_expr):
+                            if vname in var_defs:
+                                dfg_edges.append((var_defs[vname], node_id, {"label": "REACHING_DEF", "var": vname}))
 
             ast_g.add_node(node_id, **props)
             if parent_id:
                 ast_g.add_edge(parent_id, node_id, label="AST", layer="AST")
 
-            # Simple statement sequential CFG / PDG
             if isinstance(node, (ast.stmt, ast.expr)):
                 cfg_g.add_node(node_id, **props)
                 if parent_id and cfg_g.has_node(parent_id):
                     cfg_g.add_edge(parent_id, node_id, label="CFG", layer="CFG")
                 pdg_g.add_node(node_id, **props)
 
-            # Call Graph
-            if isinstance(node, ast.Call):
-                call_name = ""
-                if isinstance(node.func, ast.Name):
-                    call_name = node.func.id
-                elif isinstance(node.func, ast.Attribute):
-                    call_name = node.func.attr
-                if call_name:
-                    call_id = f"{rel_path}:call:{call_name}:{lineno}"
-                    call_g.add_node(call_id, label="CALL", name=call_name, path=rel_path, line=lineno)
-                    if parent_id:
-                        call_g.add_edge(parent_id, call_id, label="CALLS")
+            # Track assignment data flow: lhs = rhs
+            if isinstance(node, ast.Assign):
+                rhs_names = _collect_names(node.value)
+                rhs_call_nodes = [
+                    f"{rel_path}:{c.__class__.__name__}_{id(c)}"
+                    for c in ast.walk(node.value)
+                    if isinstance(c, ast.Call)
+                ]
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        for vname in rhs_names:
+                            if vname in var_defs:
+                                dfg_edges.append((var_defs[vname], node_id, {"label": "REACHING_DEF", "var": vname}))
+                        for call_nid in rhs_call_nodes:
+                            dfg_edges.append((call_nid, node_id, {"label": "REACHING_DEF"}))
+                        var_defs[target.id] = node_id
 
             for child in ast.iter_child_nodes(node):
                 visit_node(child, node_id)
@@ -287,12 +363,21 @@ class StaticAnalysisService:
         visit_node(tree, f"file_{rel_path}")
 
     def _parse_generic_source_file(
-        self, content: str, rel_path: str, ast_g: nx.DiGraph, cfg_g: nx.DiGraph, pdg_g: nx.DiGraph, call_g: nx.DiGraph
+        self,
+        content: str,
+        rel_path: str,
+        ast_g: nx.DiGraph,
+        cfg_g: nx.DiGraph,
+        pdg_g: nx.DiGraph,
+        call_g: nx.DiGraph,
+        dfg_edges: list[tuple[str, str, dict[str, Any]]],
     ) -> None:
-        """Deterministic regex-based statement & function parser for JS/TS/C/C++."""
+        """Deterministic statement, call, and intra-file data-flow parser for JS/TS/JSX/TSX/C/C++/Java."""
         lines = content.splitlines()
         file_node_id = f"file_{rel_path}"
         prev_stmt_id = file_node_id
+        var_defs: dict[str, str] = {}
+        ignored_calls = {"function", "if", "for", "while", "switch", "catch", "return", "typeof", "sizeof"}
 
         for idx, line in enumerate(lines, start=1):
             stripped = line.strip()
@@ -302,7 +387,7 @@ class StaticAnalysisService:
             stmt_id = f"{rel_path}:line_{idx}"
             props = {
                 "label": "STATEMENT",
-                "code": stripped[:100],
+                "code": stripped[:120],
                 "path": rel_path,
                 "line": idx,
                 "_layers": ["AST", "CFG"],
@@ -316,20 +401,72 @@ class StaticAnalysisService:
                 cfg_g.add_edge(prev_stmt_id, stmt_id, label="CFG", layer="CFG")
             prev_stmt_id = stmt_id
 
-            # Detect function definitions & calls
-            func_match = re.search(r"\b(?:function\s+([A-Za-z0-9_$]+)|([A-Za-z0-9_$]+)\s*\([^)]*\)\s*\{)", stripped)
+            # Detect function definitions & parameters
+            func_match = re.search(
+                r"\b(?:function\s+([A-Za-z0-9_$]+)|([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*=>|([A-Za-z0-9_$]+)\s*\(([^)]*)\)\s*\{)",
+                stripped,
+            )
             if func_match:
-                fname = func_match.group(1) or func_match.group(2)
-                fnode_id = f"{rel_path}::{fname}"
-                call_g.add_node(fnode_id, label="METHOD", name=fname, path=rel_path, line=idx)
-                call_g.add_edge(file_node_id, fnode_id, label="CONTAINS")
+                fname = func_match.group(1) or func_match.group(2) or func_match.group(4)
+                raw_params = func_match.group(3) or func_match.group(5) or ""
+                if fname and fname not in ignored_calls:
+                    fnode_id = f"{rel_path}::{fname}"
+                    call_g.add_node(fnode_id, label="METHOD", name=fname, path=rel_path, line=idx)
+                    call_g.add_edge(file_node_id, fnode_id, label="CONTAINS")
+                for p in re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", raw_params):
+                    if p not in {"string", "number", "boolean", "any", "void", "props"}:
+                        pid = f"{rel_path}:param:{p}_{idx}"
+                        ast_g.add_node(pid, label="PARAM", name=p, code=p, path=rel_path, line=idx, _layers=["AST"])
+                        ast_g.add_edge(stmt_id, pid, label="AST", layer="AST")
+                        var_defs[p] = pid
 
-            call_match = re.findall(r"\b([A-Za-z0-9_$]+)\s*\(", stripped)
-            for call_name in call_match:
-                if call_name not in {"function", "if", "for", "while", "switch", "catch"}:
-                    cid = f"{rel_path}:call:{call_name}_{idx}"
-                    call_g.add_node(cid, label="CALL", name=call_name, path=rel_path, line=idx)
-                    call_g.add_edge(prev_stmt_id, cid, label="CALLS")
+            # Detect assignment LHS & RHS for intra-file data flow
+            assign_match = re.match(
+                r"^(?:(?:export\s+)?(?:const|let|var)\s+)?(\{[^}]+\}|[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(.+)$",
+                stripped,
+            )
+            lhs_vars: list[str] = []
+            rhs_text = stripped
+            if assign_match and not stripped.startswith(("if ", "for ", "while ", "return ")):
+                lhs_raw, rhs_text = assign_match.group(1), assign_match.group(2)
+                lhs_vars = re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", lhs_raw)
+
+            # Link previously defined variables referenced in RHS / statement
+            referenced_vars = set(re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", rhs_text))
+            for vname in referenced_vars:
+                if vname in var_defs and vname not in lhs_vars:
+                    dfg_edges.append((var_defs[vname], stmt_id, {"label": "REACHING_DEF", "var": vname}))
+
+            # Detect dotted & simple function calls, add CALL nodes to both AST/CPG and CallGraph
+            call_matches = re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$.]*)\s*\(", stripped)
+            for call_name in call_matches:
+                base_name = call_name.split(".")[-1]
+                if base_name in ignored_calls:
+                    continue
+                cid = f"{rel_path}:call:{call_name}_{idx}"
+                call_props = {
+                    "label": "CALL",
+                    "name": call_name,
+                    "code": stripped[:120],
+                    "path": rel_path,
+                    "line": idx,
+                    "_layers": ["AST"],
+                }
+                ast_g.add_node(cid, **call_props)
+                ast_g.add_edge(stmt_id, cid, label="AST", layer="AST")
+                dfg_edges.append((stmt_id, cid, {"label": "REACHING_DEF"}))
+                if assign_match:
+                    dfg_edges.append((cid, stmt_id, {"label": "REACHING_DEF"}))
+
+                for vname in referenced_vars:
+                    if vname in var_defs and vname not in lhs_vars:
+                        dfg_edges.append((var_defs[vname], cid, {"label": "ARGUMENT", "var": vname}))
+
+                call_g.add_node(cid, label="CALL", name=call_name, path=rel_path, line=idx)
+                call_g.add_edge(prev_stmt_id, cid, label="CALLS")
+
+            for lhs_var in lhs_vars:
+                var_defs[lhs_var] = stmt_id
 
     def _extract_call_graph_from_cpg(self, cpg: nx.DiGraph) -> nx.DiGraph:
         """Derive CallGraph subgraph from a Joern CPG."""

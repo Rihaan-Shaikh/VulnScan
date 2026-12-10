@@ -383,6 +383,83 @@ class ScanService:
         content_bytes = await self.storage.read_file(artifact.artifact_uri)
         return artifact, content_bytes
 
+    async def get_artifact_graph_preview(
+        self,
+        scan_id: uuid.UUID,
+        artifact_id: uuid.UUID,
+        *,
+        file_filter: str | None = None,
+        search: str | None = None,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Return a bounded, filterable subgraph of a canonical graph artifact for interactive UI rendering."""
+        artifact, content_bytes = await self.get_artifact_content(scan_id, artifact_id)
+        payload = json.loads(content_bytes.decode("utf-8"))
+
+        all_nodes: list[dict[str, Any]] = payload.get("nodes", [])
+        all_edges: list[dict[str, Any]] = payload.get("edges", [])
+
+        available_files = sorted(
+            {
+                str(n.get("path") or n.get("filename"))
+                for n in all_nodes
+                if n.get("path") or n.get("filename")
+            }
+        )
+
+        # Default to the first source file when the graph is large and no filter is specified
+        active_file = file_filter.strip() if file_filter else None
+        if not active_file and not search and len(all_nodes) > limit and available_files:
+            preferred = [
+                f for f in available_files
+                if not f.endswith((".json", ".yaml", ".yml", ".lock"))
+            ]
+            active_file = preferred[0] if preferred else available_files[0]
+
+        filtered_nodes = all_nodes
+        if active_file:
+            filtered_nodes = [
+                n for n in filtered_nodes
+                if str(n.get("path") or n.get("filename") or "") == active_file
+            ]
+
+        if search and search.strip():
+            q = search.strip().lower()
+            filtered_nodes = [
+                n for n in filtered_nodes
+                if q in str(n.get("id", "")).lower()
+                or q in str(n.get("label", "")).lower()
+                or q in str(n.get("name", "")).lower()
+                or q in str(n.get("code", "")).lower()
+                or q in str(n.get("path", "")).lower()
+            ]
+
+        capped_limit = max(10, min(limit, 1000))
+        truncated = len(filtered_nodes) > capped_limit
+        selected_nodes = filtered_nodes[:capped_limit]
+        selected_ids = {str(n.get("id")) for n in selected_nodes}
+
+        selected_edges = [
+            e for e in all_edges
+            if str(e.get("source")) in selected_ids and str(e.get("target")) in selected_ids
+        ]
+
+        return {
+            "artifact_id": str(artifact.id),
+            "graph_type": artifact.artifact_type,
+            "tool_name": artifact.tool_name,
+            "tool_version": artifact.tool_version,
+            "schema_version": artifact.schema_version,
+            "total_nodes": len(all_nodes),
+            "total_edges": len(all_edges),
+            "filtered_nodes": len(filtered_nodes),
+            "active_file": active_file,
+            "files": available_files,
+            "truncated": truncated,
+            "nodes": selected_nodes,
+            "edges": selected_edges,
+        }
+
     async def get_taint_evidence(self, scan_id: uuid.UUID) -> dict[str, Any]:
         """Retrieve structured taint evidence payload for a scan."""
         stmt = select(AnalysisArtifact).where(

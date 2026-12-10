@@ -221,13 +221,57 @@ export interface AnalysisArtifact {
   error_message?: string | null;
 }
 
+export interface TaintStepNode {
+  id: string;
+  label: string;
+  name?: string | null;
+  code?: string;
+  path?: string | null;
+  line?: number | null;
+  role: 'source' | 'sink' | 'sanitizer' | 'propagation' | 'tainted' | 'context';
+}
+
+export interface TaintGraphNode {
+  id: string;
+  label: string;
+  name?: string | null;
+  code?: string;
+  path?: string | null;
+  line?: number | null;
+  role: 'source' | 'sink' | 'sanitizer' | 'tainted' | 'context';
+  is_source?: boolean;
+  is_sink?: boolean;
+  is_tainted?: boolean;
+  is_sanitized?: boolean;
+  source_category?: string | null;
+  sink_category?: string | null;
+  taint_distance?: number;
+}
+
+export interface TaintGraphEdge {
+  source: string;
+  target: string;
+  label?: string;
+  var?: string | null;
+  on_attack_path?: boolean;
+}
+
 export interface TaintPathEvidence {
   path_id: string;
   source_id: string;
   sink_id: string;
   length: number;
   nodes: string[];
+  edges?: Array<{ source: string; target: string }>;
+  steps?: TaintStepNode[];
   risk_score: number;
+  severity?: string;
+  sanitized?: boolean;
+  sanitizer_node_ids?: string[];
+  source_category?: string;
+  sink_category?: string;
+  source_code?: string;
+  sink_code?: string;
   source_file?: string | null;
   source_line?: number | null;
   sink_file?: string | null;
@@ -242,9 +286,56 @@ export interface TaintEvidenceResponse {
   source_count: number;
   sink_count: number;
   sanitizer_count?: number;
+  tainted_node_count?: number;
   attack_path_count?: number;
+  critical_path_count?: number;
+  high_path_count?: number;
+  medium_path_count?: number;
+  low_path_count?: number;
   paths: TaintPathEvidence[];
+  taint_graph?: {
+    nodes: TaintGraphNode[];
+    edges: TaintGraphEdge[];
+  };
   message?: string;
+}
+
+export interface ArtifactGraphPreview {
+  artifact_id: string;
+  graph_type: string;
+  tool_name: string;
+  tool_version: string;
+  schema_version: string;
+  total_nodes: number;
+  total_edges: number;
+  filtered_nodes: number;
+  active_file: string | null;
+  files: string[];
+  truncated: boolean;
+  nodes: Array<{
+    id: string;
+    label?: string;
+    name?: string;
+    code?: string;
+    path?: string;
+    line?: number;
+    _layers?: string[];
+    is_source?: boolean;
+    is_sink?: boolean;
+    is_tainted?: boolean;
+    is_sanitized?: boolean;
+    source_category?: string;
+    sink_category?: string;
+    [key: string]: any;
+  }>;
+  edges: Array<{
+    source: string;
+    target: string;
+    label?: string;
+    layer?: string;
+    var?: string;
+    [key: string]: any;
+  }>;
 }
 
 // ── Phase 3: Repositories & VCS ──────────────────────────────

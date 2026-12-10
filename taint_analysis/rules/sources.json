@@ -1,5 +1,5 @@
 {
-  "_comment": "User-controlled input sources for C/C++ taint analysis",
+  "_comment": "User-controlled input sources for C/C++, Python, JS/TS, React/React Native, and Java taint analysis",
   "functions": [
     "scanf", "sscanf", "fscanf",
     "gets", "fgets", "getchar", "getchar_unlocked",
@@ -7,19 +7,36 @@
     "recv", "recvfrom", "recvmsg",
     "readline", "getline", "getdelim",
     "popen", "fdopen",
-    "read_until", "read_all"
+    "read_until", "read_all",
+    "input", "raw_input",
+    "prompt", "window.prompt",
+    "useSearchParams", "useLocalSearchParams", "useGlobalSearchParams", "useParams", "useRoute",
+    "URLSearchParams", "AsyncStorage.getItem", "SecureStore.getItemAsync",
+    "localStorage.getItem", "sessionStorage.getItem",
+    "request.get_json", "request.args.get", "request.form.get",
+    "readFile", "readFileSync", "fs.readFile", "fs.readFileSync"
   ],
   "env_vars": [
     "getenv", "secure_getenv",
-    "putenv", "setenv"
+    "putenv", "setenv",
+    "os.getenv", "os.environ", "os.environ.get",
+    "process.env", "Constants.expoConfig"
   ],
   "network": [
     "recv", "recvfrom", "recvmsg",
     "accept", "SSL_read", "BIO_read",
-    "http_get", "curl_easy_perform"
+    "http_get", "curl_easy_perform",
+    "fetch", "axios.get", "axios.post", "axios.request",
+    "requests.get", "requests.post", "urllib.request.urlopen",
+    "Linking.getInitialURL", "Linking.addEventListener",
+    "req.body", "req.query", "req.params", "req.headers", "req.cookies",
+    "request.args", "request.form", "request.json", "request.data",
+    "request.headers", "request.cookies", "request.query_params",
+    "window.location", "document.location", "location.search", "location.hash", "location.href",
+    "document.cookie", "document.referrer", "window.name"
   ],
   "argv": [
-    "argv", "argc"
+    "argv", "argc", "sys.argv", "process.argv"
   ],
   "file_io": [
     "fread", "read", "pread", "fgets",
@@ -27,6 +44,7 @@
   ],
   "ipc": [
     "mq_receive", "msgrcv", "shmget", "shmat",
-    "pipe", "mkfifo"
+    "pipe", "mkfifo",
+    "postMessage", "window.postMessage", "addEventListener"
   ]
 }
