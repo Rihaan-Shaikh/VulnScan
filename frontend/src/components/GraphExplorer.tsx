@@ -233,15 +233,14 @@ function PillGraphNode({ data, selected }: NodeProps<Node<PillNodeData>>) {
   if (groupedItems && groupedItems.length > 0) {
     return (
       <div
-        className={`relative w-[248px] rounded-2xl border px-3.5 py-3 transition-all duration-200 backdrop-blur-md ${
-          whiteboard
-            ? highlighted
-              ? 'border-violet-500 bg-white shadow-[0_6px_24px_rgba(124,58,237,0.22)]'
-              : 'border-slate-200 bg-white/95 shadow-sm'
-            : highlighted
-              ? 'border-violet-400 bg-[#1a1528]/95 shadow-[0_0_24px_rgba(167,139,250,0.35)]'
-              : 'border-slate-700/80 bg-[#12131b]/95 shadow-lg'
-        } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
+        className={`relative w-[248px] rounded-2xl border px-3.5 py-3 transition-all duration-200 backdrop-blur-md ${whiteboard
+          ? highlighted
+            ? 'border-violet-500 bg-white shadow-[0_6px_24px_rgba(124,58,237,0.22)]'
+            : 'border-slate-200 bg-white/95 shadow-sm'
+          : highlighted
+            ? 'border-violet-400 bg-[#1a1528]/95 shadow-[0_0_24px_rgba(167,139,250,0.35)]'
+            : 'border-slate-700/80 bg-[#12131b]/95 shadow-lg'
+          } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
       >
         <Handle type="target" position={Position.Left} className="!w-2 !h-2 !bg-violet-500 !border-white" />
         <div className="flex items-center justify-between gap-2 mb-2">
@@ -249,9 +248,8 @@ function PillGraphNode({ data, selected }: NodeProps<Node<PillNodeData>>) {
             {raw.name || 'Statement Cluster'}
           </span>
           <span
-            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-              whiteboard ? 'bg-slate-100 text-slate-700' : 'bg-slate-800 text-slate-300'
-            }`}
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${whiteboard ? 'bg-slate-100 text-slate-700' : 'bg-slate-800 text-slate-300'
+              }`}
           >
             {groupedItems.length}
           </span>
@@ -301,15 +299,14 @@ function PillGraphNode({ data, selected }: NodeProps<Node<PillNodeData>>) {
 
   return (
     <div
-      className={`relative w-[228px] rounded-full border px-3 py-2 transition-all duration-200 backdrop-blur-md ${
-        whiteboard
-          ? highlighted || selected
-            ? 'border-violet-500 bg-white shadow-[0_8px_24px_rgba(124,58,237,0.25)] ring-2 ring-violet-400/50'
-            : 'border-slate-200/90 bg-white/95 shadow-[0_2px_10px_rgba(15,23,42,0.06)] hover:border-violet-400'
-          : highlighted || selected
-            ? 'border-violet-400 bg-[#1a1428]/95 shadow-[0_0_24px_rgba(167,139,250,0.45)] ring-1 ring-violet-400/60'
-            : `${style.border} ${style.bg} shadow-md hover:border-violet-400/70`
-      } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
+      className={`relative w-[228px] rounded-full border px-3 py-2 transition-all duration-200 backdrop-blur-md ${whiteboard
+        ? highlighted || selected
+          ? 'border-violet-500 bg-white shadow-[0_8px_24px_rgba(124,58,237,0.25)] ring-2 ring-violet-400/50'
+          : 'border-slate-200/90 bg-white/95 shadow-[0_2px_10px_rgba(15,23,42,0.06)] hover:border-violet-400'
+        : highlighted || selected
+          ? 'border-violet-400 bg-[#1a1428]/95 shadow-[0_0_24px_rgba(167,139,250,0.45)] ring-1 ring-violet-400/60'
+          : `${style.border} ${style.bg} shadow-md hover:border-violet-400/70`
+        } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
     >
       <Handle
         type="target"
@@ -320,15 +317,14 @@ function PillGraphNode({ data, selected }: NodeProps<Node<PillNodeData>>) {
       {/* Top-right degree / alert pill */}
       {(degree > 0 || role === 'sink' || role === 'source') && (
         <span
-          className={`absolute -top-1.5 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow ${
-            role === 'sink'
-              ? 'bg-rose-500 text-white'
-              : role === 'source'
-                ? 'bg-emerald-500 text-white'
-                : whiteboard
-                  ? 'bg-slate-700 text-white'
-                  : 'bg-slate-700 text-slate-200 border border-slate-600'
-          }`}
+          className={`absolute -top-1.5 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow ${role === 'sink'
+            ? 'bg-rose-500 text-white'
+            : role === 'source'
+              ? 'bg-emerald-500 text-white'
+              : whiteboard
+                ? 'bg-slate-700 text-white'
+                : 'bg-slate-700 text-slate-200 border border-slate-600'
+            }`}
         >
           {degree > 0 ? degree : style.tag[0]}
         </span>
@@ -336,15 +332,13 @@ function PillGraphNode({ data, selected }: NodeProps<Node<PillNodeData>>) {
 
       <div className="flex items-center gap-2.5">
         <div
-          className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center ${
-            whiteboard ? style.iconBg.replace('/20', '/15').replace('/40', '/15') : style.iconBg
-          } ${
-            whiteboard
+          className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center ${whiteboard ? style.iconBg.replace('/20', '/15').replace('/40', '/15') : style.iconBg
+            } ${whiteboard
               ? role === 'statement'
                 ? 'text-slate-600'
                 : style.iconColor.replace('-400', '-600').replace('-300', '-600')
               : style.iconColor
-          }`}
+            }`}
         >
           <RoleIcon role={role} className="w-3.5 h-3.5" />
         </div>
@@ -610,17 +604,17 @@ function buildColumnarLayout(
   } else {
     buckets = hasTaintRoles
       ? [
-          { key: 'source', title: 'Taint Sources', nodes: [] },
-          { key: 'tainted', title: 'Propagation Steps', nodes: [] },
-          { key: 'sanitizer', title: 'Sanitizers', nodes: [] },
-          { key: 'sink', title: 'Execution Sinks', nodes: [] },
-        ]
+        { key: 'source', title: 'Taint Sources', nodes: [] },
+        { key: 'tainted', title: 'Propagation Steps', nodes: [] },
+        { key: 'sanitizer', title: 'Sanitizers', nodes: [] },
+        { key: 'sink', title: 'Execution Sinks', nodes: [] },
+      ]
       : [
-          { key: 'file', title: 'Source Files', nodes: [] },
-          { key: 'method', title: 'Methods & Params', nodes: [] },
-          { key: 'call', title: 'Calls & APIs', nodes: [] },
-          { key: 'statement', title: 'Statements & Blocks', nodes: [] },
-        ];
+        { key: 'file', title: 'Source Files', nodes: [] },
+        { key: 'method', title: 'Methods & Params', nodes: [] },
+        { key: 'call', title: 'Calls & APIs', nodes: [] },
+        { key: 'statement', title: 'Statements & Blocks', nodes: [] },
+      ];
 
     const bucketMap = new Map(buckets.map((b) => [b.key, b]));
 
@@ -640,7 +634,8 @@ function buildColumnarLayout(
     }
   }
 
-  // Remove empty columns and sort nodes inside each column by line number
+  // Remove empty columns and sort nodes inside each column by line number,
+  // then apply barycenter ordering across subsequent columns to minimize edge crossings
   const activeBuckets = buckets.filter((b) => b.nodes.length > 0);
   for (const b of activeBuckets) {
     b.nodes.sort((a, bNode) => {
@@ -648,6 +643,32 @@ function buildColumnarLayout(
       const db = bNode.taint_distance ?? 999;
       if (hasTaintRoles && da !== db) return da - db;
       return (a.line ?? 0) - (bNode.line ?? 0);
+    });
+  }
+
+  // Barycenter sweep: order column i based on connected nodes in column i-1
+  const incomingFromPrev = new Map<string, string[]>();
+  for (const e of dedupEdges) {
+    const src = String(e.source);
+    const tgt = String(e.target);
+    if (!incomingFromPrev.has(tgt)) incomingFromPrev.set(tgt, []);
+    incomingFromPrev.get(tgt)!.push(src);
+  }
+  for (let colIdx = 1; colIdx < activeBuckets.length; colIdx++) {
+    const prevOrder = new Map<string, number>();
+    activeBuckets[colIdx - 1].nodes.forEach((n, idx) => prevOrder.set(String(n.id), idx));
+    activeBuckets[colIdx].nodes.sort((a, b) => {
+      const aParents = (incomingFromPrev.get(String(a.id)) || []).filter((pid) => prevOrder.has(pid));
+      const bParents = (incomingFromPrev.get(String(b.id)) || []).filter((pid) => prevOrder.has(pid));
+      const aScore =
+        aParents.length > 0
+          ? aParents.reduce((sum, pid) => sum + prevOrder.get(pid)!, 0) / aParents.length
+          : 9999 + (a.line ?? 0);
+      const bScore =
+        bParents.length > 0
+          ? bParents.reduce((sum, pid) => sum + prevOrder.get(pid)!, 0) / bParents.length
+          : 9999 + (b.line ?? 0);
+      return aScore - bScore;
     });
   }
 
@@ -900,34 +921,30 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
   return (
     <div
       style={isFullscreen ? { height: '100vh' } : { height }}
-      className={`${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'relative w-full rounded-xl'
-      } border overflow-hidden shadow-xl transition-colors ${
-        whiteboard
+      className={`${isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'relative w-full rounded-xl'
+        } border overflow-hidden shadow-xl transition-colors ${whiteboard
           ? 'border-slate-300 bg-[#f8fafc]'
           : 'border-slate-800/90 bg-[#0b0c11]'
-      }`}
+        }`}
     >
       {/* Top Floating Bar */}
       <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
         <div
-          className={`pointer-events-auto flex items-center gap-1.5 rounded-lg border backdrop-blur-md p-1 shadow-md ${
-            whiteboard
-              ? 'border-slate-200 bg-white/95'
-              : 'border-slate-800 bg-[#12131b]/95'
-          }`}
+          className={`pointer-events-auto flex items-center gap-1.5 rounded-lg border backdrop-blur-md p-1 shadow-md ${whiteboard
+            ? 'border-slate-200 bg-white/95'
+            : 'border-slate-800 bg-[#12131b]/95'
+            }`}
         >
           {hasTaintNodes ? (
             <button
               type="button"
               onClick={() => setConnectedOnly((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                connectedOnly
-                  ? 'bg-violet-600 text-white'
-                  : whiteboard
-                    ? 'text-slate-700 hover:bg-slate-100'
-                    : 'text-slate-300 hover:bg-slate-800'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${connectedOnly
+                ? 'bg-violet-600 text-white'
+                : whiteboard
+                  ? 'text-slate-700 hover:bg-slate-100'
+                  : 'text-slate-300 hover:bg-slate-800'
+                }`}
             >
               <Layers className="w-3 h-3" />
               {connectedOnly
@@ -938,13 +955,12 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
             <button
               type="button"
               onClick={() => setCompactMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                compactMode
-                  ? 'bg-violet-600 text-white'
-                  : whiteboard
-                    ? 'text-slate-700 hover:bg-slate-100'
-                    : 'text-slate-300 hover:bg-slate-800'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${compactMode
+                ? 'bg-violet-600 text-white'
+                : whiteboard
+                  ? 'text-slate-700 hover:bg-slate-100'
+                  : 'text-slate-300 hover:bg-slate-800'
+                }`}
             >
               <Layers className="w-3 h-3" />
               {compactMode ? 'Clustered View' : 'Expanded Nodes'}
@@ -958,9 +974,8 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
                 setFocusedNodeId(null);
                 setSelectedRawNode(null);
               }}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] ${
-                whiteboard ? 'text-violet-700 hover:bg-slate-100' : 'text-violet-300 hover:bg-slate-800'
-              }`}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] ${whiteboard ? 'text-violet-700 hover:bg-slate-100' : 'text-violet-300 hover:bg-slate-800'
+                }`}
             >
               <X className="w-3 h-3" /> Clear Focus
             </button>
@@ -973,11 +988,10 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
             type="button"
             onClick={() => setIsFullscreen((f) => !f)}
             title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen View'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium backdrop-blur-md shadow-md transition-colors ${
-              whiteboard
-                ? 'border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-100'
-                : 'border-slate-800 bg-[#12131b]/95 text-slate-200 hover:bg-slate-800'
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium backdrop-blur-md shadow-md transition-colors ${whiteboard
+              ? 'border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-100'
+              : 'border-slate-800 bg-[#12131b]/95 text-slate-200 hover:bg-slate-800'
+              }`}
           >
             {isFullscreen ? (
               <>
@@ -995,11 +1009,10 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
             type="button"
             onClick={() => setWhiteboard((w) => !w)}
             title={whiteboard ? 'Switch to Dark Board' : 'Switch to Dotted Whiteboard'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium backdrop-blur-md shadow-md transition-colors ${
-              whiteboard
-                ? 'border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-100'
-                : 'border-slate-800 bg-[#12131b]/95 text-slate-200 hover:bg-slate-800'
-            }`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium backdrop-blur-md shadow-md transition-colors ${whiteboard
+              ? 'border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-100'
+              : 'border-slate-800 bg-[#12131b]/95 text-slate-200 hover:bg-slate-800'
+              }`}
           >
             {whiteboard ? <Moon className="w-3.5 h-3.5 text-slate-600" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
             {whiteboard ? 'Dark' : 'Whiteboard'}
@@ -1007,37 +1020,34 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
 
           {/* Table / Graph Toggle */}
           <div
-            className={`flex items-center gap-1 rounded-lg border backdrop-blur-md p-1 shadow-md ${
-              whiteboard
-                ? 'border-slate-200 bg-white/95'
-                : 'border-slate-800 bg-[#12131b]/95'
-            }`}
+            className={`flex items-center gap-1 rounded-lg border backdrop-blur-md p-1 shadow-md ${whiteboard
+              ? 'border-slate-200 bg-white/95'
+              : 'border-slate-800 bg-[#12131b]/95'
+              }`}
           >
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                viewMode === 'table'
-                  ? whiteboard
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-800 text-white'
-                  : whiteboard
-                    ? 'text-slate-600 hover:text-slate-900'
-                    : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${viewMode === 'table'
+                ? whiteboard
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-800 text-white'
+                : whiteboard
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-400 hover:text-slate-200'
+                }`}
             >
               <TableIcon className="w-3 h-3" /> Table
             </button>
             <button
               type="button"
               onClick={() => setViewMode('graph')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                viewMode === 'graph'
-                  ? 'bg-violet-600 text-white'
-                  : whiteboard
-                    ? 'text-slate-600 hover:text-slate-900'
-                    : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${viewMode === 'graph'
+                ? 'bg-violet-600 text-white'
+                : whiteboard
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-slate-400 hover:text-slate-200'
+                }`}
             >
               <Network className="w-3 h-3" /> Graph
             </button>
@@ -1141,11 +1151,10 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
       {/* Node Inspector Drawer */}
       {selectedRawNode && viewMode === 'graph' && (
         <div
-          className={`absolute bottom-3 right-3 z-20 w-80 max-w-[calc(100%-24px)] rounded-xl border backdrop-blur-md p-3.5 shadow-2xl text-xs space-y-2 ${
-            whiteboard
-              ? 'border-violet-300 bg-white/95 text-slate-900'
-              : 'border-violet-500/40 bg-[#12131c]/95 text-slate-100'
-          }`}
+          className={`absolute bottom-3 right-3 z-20 w-80 max-w-[calc(100%-24px)] rounded-xl border backdrop-blur-md p-3.5 shadow-2xl text-xs space-y-2 ${whiteboard
+            ? 'border-violet-300 bg-white/95 text-slate-900'
+            : 'border-violet-500/40 bg-[#12131c]/95 text-slate-100'
+            }`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 font-semibold">
@@ -1158,11 +1167,10 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
                 setSelectedRawNode(null);
                 setFocusedNodeId(null);
               }}
-              className={`p-1 rounded ${
-                whiteboard
-                  ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-900'
-                  : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
+              className={`p-1 rounded ${whiteboard
+                ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-900'
+                : 'hover:bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1198,11 +1206,10 @@ export const GraphExplorer: React.FC<GraphExplorerProps> = ({
 
           {(selectedRawNode.fullBlockCode || selectedRawNode.code) && (
             <pre
-              className={`p-2 rounded-lg border text-[11px] font-mono overflow-x-auto whitespace-pre-wrap break-all max-h-40 ${
-                whiteboard
-                  ? 'bg-slate-50 border-slate-200 text-slate-800'
-                  : 'bg-[#0b0c11] border-slate-800 text-slate-200'
-              }`}
+              className={`p-2 rounded-lg border text-[11px] font-mono overflow-x-auto whitespace-pre-wrap break-all max-h-40 ${whiteboard
+                ? 'bg-slate-50 border-slate-200 text-slate-800'
+                : 'bg-[#0b0c11] border-slate-800 text-slate-200'
+                }`}
             >
               {selectedRawNode.fullBlockCode || selectedRawNode.code}
             </pre>

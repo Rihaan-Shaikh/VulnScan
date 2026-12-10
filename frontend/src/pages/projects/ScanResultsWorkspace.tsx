@@ -181,7 +181,7 @@ export default function ScanResultsWorkspace() {
       projectService
         .getProject(id)
         .then((p) => setProject(p))
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [id]);
 
@@ -827,33 +827,30 @@ export default function ScanResultsWorkspace() {
         <div className="flex bg-muted/40 p-1 rounded-lg border border-border/80 self-start md:self-auto">
           <button
             onClick={() => setActiveWorkspaceTab('findings')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-              activeWorkspaceTab === 'findings'
-                ? 'bg-background text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${activeWorkspaceTab === 'findings'
+              ? 'bg-background text-foreground shadow-sm font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+              }`}
           >
             <Bug className="w-3.5 h-3.5" />
             Security Findings ({findings.length})
           </button>
           <button
             onClick={() => setActiveWorkspaceTab('graphs')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-              activeWorkspaceTab === 'graphs'
-                ? 'bg-background text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${activeWorkspaceTab === 'graphs'
+              ? 'bg-background text-foreground shadow-sm font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+              }`}
           >
             <Network className="w-3.5 h-3.5" />
             Canonical Graphs (5)
           </button>
           <button
             onClick={() => setActiveWorkspaceTab('taint')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-              activeWorkspaceTab === 'taint'
-                ? 'bg-background text-foreground shadow-sm font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${activeWorkspaceTab === 'taint'
+              ? 'bg-background text-foreground shadow-sm font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+              }`}
           >
             <Layers className="w-3.5 h-3.5" />
             Taint Evidence ({taintEvidence?.paths?.length || 0})
@@ -938,51 +935,46 @@ export default function ScanResultsWorkspace() {
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <button
                       onClick={() => setSeverityFilter('all')}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        severityFilter === 'all'
-                          ? 'bg-foreground text-background border-foreground font-semibold'
-                          : 'border-border text-muted-foreground hover:text-foreground'
-                      }`}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${severityFilter === 'all'
+                        ? 'bg-foreground text-background border-foreground font-semibold'
+                        : 'border-border text-muted-foreground hover:text-foreground'
+                        }`}
                     >
                       All
                     </button>
                     <button
                       onClick={() => setSeverityFilter('critical')}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        severityFilter === 'critical'
-                          ? 'bg-red-500 text-white border-red-500 font-semibold'
-                          : 'border-border text-red-400 hover:border-red-400'
-                      }`}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${severityFilter === 'critical'
+                        ? 'bg-red-500 text-white border-red-500 font-semibold'
+                        : 'border-border text-red-400 hover:border-red-400'
+                        }`}
                     >
                       Critical
                     </button>
                     <button
                       onClick={() => setSeverityFilter('high')}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        severityFilter === 'high'
-                          ? 'bg-amber-500 text-white border-amber-500 font-semibold'
-                          : 'border-border text-amber-400 hover:border-amber-400'
-                      }`}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${severityFilter === 'high'
+                        ? 'bg-amber-500 text-white border-amber-500 font-semibold'
+                        : 'border-border text-amber-400 hover:border-amber-400'
+                        }`}
                     >
                       High
                     </button>
                     <button
                       onClick={() => setSeverityFilter('medium')}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        severityFilter === 'medium'
-                          ? 'bg-yellow-500 text-white border-yellow-500 font-semibold'
-                          : 'border-border text-yellow-400 hover:border-yellow-400'
-                      }`}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${severityFilter === 'medium'
+                        ? 'bg-yellow-500 text-white border-yellow-500 font-semibold'
+                        : 'border-border text-yellow-400 hover:border-yellow-400'
+                        }`}
                     >
                       Medium
                     </button>
                     <button
                       onClick={() => setSeverityFilter('low')}
-                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${
-                        severityFilter === 'low'
-                          ? 'bg-blue-500 text-white border-blue-500 font-semibold'
-                          : 'border-border text-blue-400 hover:border-blue-400'
-                      }`}
+                      className={`px-2 py-0.5 rounded text-[11px] border transition-colors ${severityFilter === 'low'
+                        ? 'bg-blue-500 text-white border-blue-500 font-semibold'
+                        : 'border-border text-blue-400 hover:border-blue-400'
+                        }`}
                     >
                       Low
                     </button>
@@ -999,25 +991,23 @@ export default function ScanResultsWorkspace() {
                       <div
                         key={f.id}
                         onClick={() => setSelectedFindingId(f.id)}
-                        className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                          isSelected
-                            ? 'border-primary bg-primary/5 shadow-sm'
-                            : 'border-border/60 hover:border-border hover:bg-card/40 bg-card/20'
-                        }`}
+                        className={`p-3 rounded-lg border cursor-pointer transition-all ${isSelected
+                          ? 'border-primary bg-primary/5 shadow-sm'
+                          : 'border-border/60 hover:border-border hover:bg-card/40 bg-card/20'
+                          }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                                  sev === 'critical'
-                                    ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                                    : sev === 'high'
+                                className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${sev === 'critical'
+                                  ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                  : sev === 'high'
                                     ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                                     : sev === 'medium'
-                                    ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                                    : 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                                }`}
+                                      ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                                      : 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                                  }`}
                               >
                                 {f.severity}
                               </span>
@@ -1085,15 +1075,14 @@ export default function ScanResultsWorkspace() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap mb-1">
                             <span
-                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                                findingDetail.severity === 'critical'
-                                  ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                                  : findingDetail.severity === 'high'
+                              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${findingDetail.severity === 'critical'
+                                ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                : findingDetail.severity === 'high'
                                   ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
                                   : findingDetail.severity === 'medium'
-                                  ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                                  : 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                              }`}
+                                    ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                                    : 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                                }`}
                             >
                               {findingDetail.severity}
                             </span>
@@ -1152,8 +1141,8 @@ export default function ScanResultsWorkspace() {
 
                           {/* Authoritative Reopen or Suppress action button */}
                           {findingDetail.status === 'SUPPRESSED' ||
-                          findingDetail.status === 'FALSE_POSITIVE' ||
-                          findingDetail.status === 'RISK_ACCEPTED' ? (
+                            findingDetail.status === 'FALSE_POSITIVE' ||
+                            findingDetail.status === 'RISK_ACCEPTED' ? (
                             <Button size="sm" variant="outline" onClick={handleUnsuppress} className="text-xs">
                               Reopen
                             </Button>
@@ -1202,82 +1191,74 @@ export default function ScanResultsWorkspace() {
                     <div className="flex border-b border-border/60 text-xs gap-1 overflow-x-auto">
                       <button
                         onClick={() => setFindingSubTab('overview')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all ${
-                          findingSubTab === 'overview'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all ${findingSubTab === 'overview'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         Overview
                       </button>
                       <button
                         onClick={() => setFindingSubTab('source')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'source'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'source'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <FileCode2 className="w-3.5 h-3.5" /> Source Code
                       </button>
                       <button
                         onClick={() => setFindingSubTab('graphs')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'graphs'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'graphs'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <Network className="w-3.5 h-3.5" /> Graph Evidence
                       </button>
                       <button
                         onClick={() => setFindingSubTab('ai')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'ai'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'ai'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <Sparkles className="w-3.5 h-3.5" /> AI Provenance
                       </button>
                       <button
                         onClick={() => setFindingSubTab('explanation')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'explanation'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'explanation'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <Cpu className="w-3.5 h-3.5" /> AI Explanation
                       </button>
                       <button
                         onClick={() => setFindingSubTab('remediation')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'remediation'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'remediation'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <ShieldCheck className="w-3.5 h-3.5" /> Remediation & Verification
                       </button>
 
                       <button
                         onClick={() => setFindingSubTab('occurrences')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'occurrences'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'occurrences'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <History className="w-3.5 h-3.5" /> History ({findingDetail.occurrences.length})
                       </button>
                       <button
                         onClick={() => setFindingSubTab('comments')}
-                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${
-                          findingSubTab === 'comments'
-                            ? 'border-primary text-foreground font-semibold'
-                            : 'border-transparent text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-3 py-1.5 border-b-2 font-medium transition-all flex items-center gap-1 ${findingSubTab === 'comments'
+                          ? 'border-primary text-foreground font-semibold'
+                          : 'border-transparent text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" /> Comments ({findingDetail.comments.length})
                       </button>
@@ -1331,7 +1312,7 @@ export default function ScanResultsWorkspace() {
                               <span className="text-foreground">
                                 {findingDetail.latest_occurrence?.start_line || 'N/A'}
                                 {findingDetail.latest_occurrence?.end_line &&
-                                findingDetail.latest_occurrence.end_line !==
+                                  findingDetail.latest_occurrence.end_line !==
                                   findingDetail.latest_occurrence.start_line
                                   ? ` - ${findingDetail.latest_occurrence.end_line}`
                                   : ''}
@@ -1681,11 +1662,10 @@ export default function ScanResultsWorkspace() {
                                     {exp.explanation_method}
                                   </Badge>
                                   <span
-                                    className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                                      exp.method_status === 'SUPPORTED'
-                                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                        : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                                    }`}
+                                    className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${exp.method_status === 'SUPPORTED'
+                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                      : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                                      }`}
                                   >
                                     {exp.method_status}
                                   </span>
@@ -1882,15 +1862,14 @@ export default function ScanResultsWorkspace() {
                                     </span>
                                     <Badge
                                       variant="outline"
-                                      className={`font-mono text-[10px] ${
-                                        activeRem.status === 'VALIDATED'
-                                          ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
-                                          : activeRem.status === 'FAILED_VALIDATION'
+                                      className={`font-mono text-[10px] ${activeRem.status === 'VALIDATED'
+                                        ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
+                                        : activeRem.status === 'FAILED_VALIDATION'
                                           ? 'text-red-400 border-red-500/40 bg-red-500/10'
                                           : activeRem.status === 'APPROVED'
-                                          ? 'text-blue-400 border-blue-500/40 bg-blue-500/10'
-                                          : 'text-amber-400 border-amber-500/40 bg-amber-500/10'
-                                      }`}
+                                            ? 'text-blue-400 border-blue-500/40 bg-blue-500/10'
+                                            : 'text-amber-400 border-amber-500/40 bg-amber-500/10'
+                                        }`}
                                     >
                                       {activeRem.status}
                                     </Badge>
@@ -1929,10 +1908,10 @@ export default function ScanResultsWorkspace() {
                                             isAdd
                                               ? 'text-emerald-400 bg-emerald-500/10 -mx-3 px-3'
                                               : isDel
-                                              ? 'text-red-400 bg-red-500/10 -mx-3 px-3'
-                                              : isHunk
-                                              ? 'text-cyan-400 bg-cyan-500/10 -mx-3 px-3'
-                                              : 'text-zinc-400'
+                                                ? 'text-red-400 bg-red-500/10 -mx-3 px-3'
+                                                : isHunk
+                                                  ? 'text-cyan-400 bg-cyan-500/10 -mx-3 px-3'
+                                                  : 'text-zinc-400'
                                           }
                                         >
                                           {line}
@@ -1999,30 +1978,30 @@ export default function ScanResultsWorkspace() {
                                 {(activeRem.status === 'APPLIED' ||
                                   activeRem.status === 'VALIDATED' ||
                                   activeRem.status === 'FAILED_VALIDATION') && (
-                                  <div className="p-3 rounded border border-border/60 bg-muted/20 flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2">
-                                      <input
-                                        type="checkbox"
-                                        id="run-tests-cb"
-                                        checked={runSandboxTests}
-                                        onChange={(e) => setRunSandboxTests(e.target.checked)}
-                                        className="rounded border-border text-primary focus:ring-primary cursor-pointer"
-                                      />
-                                      <label htmlFor="run-tests-cb" className="text-foreground cursor-pointer font-medium">
-                                        Execute Sandbox Allowlisted Tests
-                                      </label>
+                                    <div className="p-3 rounded border border-border/60 bg-muted/20 flex flex-wrap items-center justify-between gap-3">
+                                      <div className="flex items-center gap-2">
+                                        <input
+                                          type="checkbox"
+                                          id="run-tests-cb"
+                                          checked={runSandboxTests}
+                                          onChange={(e) => setRunSandboxTests(e.target.checked)}
+                                          className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                                        />
+                                        <label htmlFor="run-tests-cb" className="text-foreground cursor-pointer font-medium">
+                                          Execute Sandbox Allowlisted Tests
+                                        </label>
+                                      </div>
+                                      <Button
+                                        size="sm"
+                                        onClick={handleValidateRemediation}
+                                        disabled={actionInProgress}
+                                        className="gap-1.5"
+                                      >
+                                        <RotateCw className="w-3.5 h-3.5" />
+                                        {actionInProgress ? 'Validating...' : 'Run Multi-Stage Validation'}
+                                      </Button>
                                     </div>
-                                    <Button
-                                      size="sm"
-                                      onClick={handleValidateRemediation}
-                                      disabled={actionInProgress}
-                                      className="gap-1.5"
-                                    >
-                                      <RotateCw className="w-3.5 h-3.5" />
-                                      {actionInProgress ? 'Validating...' : 'Run Multi-Stage Validation'}
-                                    </Button>
-                                  </div>
-                                )}
+                                  )}
                               </div>
 
                               {/* Multi-Stage Validation Stepper Results */}
@@ -2034,13 +2013,12 @@ export default function ScanResultsWorkspace() {
                                     </span>
                                     <Badge
                                       variant="outline"
-                                      className={`font-mono text-[10px] ${
-                                        latestVal.status === 'PASSED'
-                                          ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
-                                          : latestVal.status === 'FAILED'
+                                      className={`font-mono text-[10px] ${latestVal.status === 'PASSED'
+                                        ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
+                                        : latestVal.status === 'FAILED'
                                           ? 'text-red-400 border-red-500/40 bg-red-500/10'
                                           : 'text-amber-400 border-amber-500/40 bg-amber-500/10'
-                                      }`}
+                                        }`}
                                     >
                                       {latestVal.status}
                                     </Badge>
@@ -2193,8 +2171,8 @@ export default function ScanResultsWorkspace() {
                             <span className="text-sm font-semibold text-foreground mt-0.5 block">
                               {findingDetail.current_assignment
                                 ? findingDetail.current_assignment.assigned_to?.name ||
-                                  findingDetail.current_assignment.assigned_to?.email ||
-                                  'Assigned Member'
+                                findingDetail.current_assignment.assigned_to?.email ||
+                                'Assigned Member'
                                 : 'Unassigned'}
                             </span>
                           </div>
@@ -2316,13 +2294,12 @@ export default function ScanResultsWorkspace() {
                   onClick={() => {
                     if (!isUnsupported) loadGraphPreview(artifact);
                   }}
-                  className={`p-3.5 border transition-all flex flex-col justify-between ${
-                    isUnsupported
-                      ? 'border-border/60 opacity-75'
-                      : isInspecting
-                        ? 'border-primary bg-primary/5 shadow-md cursor-pointer'
-                        : 'border-border/80 hover:border-primary/50 cursor-pointer'
-                  }`}
+                  className={`p-3.5 border transition-all flex flex-col justify-between ${isUnsupported
+                    ? 'border-border/60 opacity-75'
+                    : isInspecting
+                      ? 'border-primary bg-primary/5 shadow-md cursor-pointer'
+                      : 'border-border/80 hover:border-primary/50 cursor-pointer'
+                    }`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -2516,22 +2493,20 @@ export default function ScanResultsWorkspace() {
                 <button
                   type="button"
                   onClick={() => setTaintViewMode('graph')}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-                    taintViewMode === 'graph'
-                      ? 'bg-background text-foreground shadow-sm font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${taintViewMode === 'graph'
+                    ? 'bg-background text-foreground shadow-sm font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                    }`}
                 >
                   <Network className="w-3.5 h-3.5" /> Interactive Graph
                 </button>
                 <button
                   type="button"
                   onClick={() => setTaintViewMode('trace')}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${
-                    taintViewMode === 'trace'
-                      ? 'bg-background text-foreground shadow-sm font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${taintViewMode === 'trace'
+                    ? 'bg-background text-foreground shadow-sm font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                    }`}
                 >
                   <Layers className="w-3.5 h-3.5" /> Path Traces ({taintEvidence.paths?.length || 0})
                 </button>
@@ -2596,27 +2571,6 @@ export default function ScanResultsWorkspace() {
             </Card>
           ) : !taintEvidence?.paths || taintEvidence.paths.length === 0 ? (
             <div className="space-y-4">
-              {taintExplorerData.nodes.length > 0 && (
-                <Card className="p-4 border-border/80 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-foreground">
-                        Detected Sources, Sinks &amp; Sanitizers
-                      </h3>
-                      <p className="text-[11px] text-muted-foreground">
-                        No complete source-to-sink propagation path connected these nodes, shown below for inspection.
-                      </p>
-                    </div>
-                  </div>
-                  <GraphExplorer
-                    nodes={taintExplorerData.nodes}
-                    edges={taintExplorerData.edges}
-                    height={420}
-                    defaultDirection="LR"
-                  />
-                </Card>
-              )}
-
               <Card className="p-8 text-center space-y-3 border-border/60">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 opacity-80" />
                 <h3 className="text-sm font-semibold text-foreground">
@@ -2673,11 +2627,10 @@ export default function ScanResultsWorkspace() {
                     <div
                       key={path.path_id || idx}
                       onClick={() => setSelectedTaintPath(path)}
-                      className={`p-3 rounded-lg border cursor-pointer transition-all space-y-1.5 ${
-                        isSelected
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border/60 hover:border-border bg-card/20'
-                      }`}
+                      className={`p-3 rounded-lg border cursor-pointer transition-all space-y-1.5 ${isSelected
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border/60 hover:border-border bg-card/20'
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-foreground truncate">
