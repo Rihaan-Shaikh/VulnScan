@@ -48,11 +48,13 @@ class SanitizerDetector:
             # ── Safe API call ──────────────────────────────
             if node_label == "CALL":
                 name = self._extract_call_name(attrs)
-                if rules.is_sanitizer_function(name):
+                if rules.is_sanitizer_function(name) or (
+                    "." in name and rules.is_sanitizer_function(name.rsplit(".", 1)[-1])
+                ):
                     is_san = True
 
             # ── Bounds-checking control structure ──────────
-            if node_label in ("CONTROL_STRUCTURE", "BLOCK", "CALL"):
+            if node_label in ("CONTROL_STRUCTURE", "BLOCK"):
                 code = str(attrs.get("CODE") or attrs.get("code", ""))
                 if rules.matches_bound_check(code):
                     is_san = True

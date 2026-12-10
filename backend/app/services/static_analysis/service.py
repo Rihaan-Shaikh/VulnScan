@@ -237,7 +237,15 @@ class StaticAnalysisService:
         cpg = self.cpg_builder.merge(ast_g, cfg_g, pdg_g)
         for src, tgt, attrs in dfg_edges:
             if cpg.has_node(src) and cpg.has_node(tgt) and src != tgt:
-                if not cpg.has_edge(src, tgt):
+                if cpg.has_edge(src, tgt):
+                    existing = cpg[src][tgt]
+                    existing["original_label"] = attrs.get("label", "REACHING_DEF")
+                    if "var" in attrs and "var" not in existing:
+                        existing["var"] = attrs["var"]
+                    layers = set(existing.get("_layers", []))
+                    layers.add("DFG")
+                    existing["_layers"] = sorted(layers)
+                else:
                     edge_attrs = dict(attrs)
                     edge_attrs.setdefault("layer", "DFG")
                     edge_attrs["_layers"] = ["DFG"]
@@ -338,7 +346,7 @@ class StaticAnalysisService:
                     cfg_g.add_edge(parent_id, node_id, label="CFG", layer="CFG")
                 pdg_g.add_node(node_id, **props)
 
-            # Track assignment data flow: lhs = rhs
+            # Track assignment data flow: lhs = rhs (Assign, AnnAssign, AugAssign)
             if isinstance(node, ast.Assign):
                 rhs_names = _collect_names(node.value)
                 rhs_call_nodes = [
@@ -354,6 +362,21 @@ class StaticAnalysisService:
                         for call_nid in rhs_call_nodes:
                             dfg_edges.append((call_nid, node_id, {"label": "REACHING_DEF"}))
                         var_defs[target.id] = node_id
+            elif isinstance(node, ast.AnnAssign) and node.value is not None and isinstance(node.target, ast.Name):
+                for vname in _collect_names(node.value):
+                    if vname in var_defs:
+                        dfg_edges.append((var_defs[vname], node_id, {"label": "REACHING_DEF", "var": vname}))
+                for c in ast.walk(node.value):
+                    if isinstance(c, ast.Call):
+                        dfg_edges.append((f"{rel_path}:{c.__class__.__name__}_{id(c)}", node_id, {"label": "REACHING_DEF"}))
+                var_defs[node.target.id] = node_id
+            elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+                for vname in _collect_names(node.value):
+                    if vname in var_defs:
+                        dfg_edges.append((var_defs[vname], node_id, {"label": "REACHING_DEF", "var": vname}))
+                if node.target.id in var_defs:
+                    dfg_edges.append((var_defs[node.target.id], node_id, {"label": "REACHING_DEF", "var": node.target.id}))
+                var_defs[node.target.id] = node_id
 
             for child in ast.iter_child_nodes(node):
                 visit_node(child, node_id)
@@ -401,11 +424,17 @@ class StaticAnalysisService:
                 cfg_g.add_edge(prev_stmt_id, stmt_id, label="CFG", layer="CFG")
             prev_stmt_id = stmt_id
 
-            # Detect function definitions & parameters
+            # Skip module imports & TypeScript type declarations from call/dataflow parsing
+            if stripped.startswith(("import ", "export type ", "interface ", "type ")):
+                continue
+
+            # Detect function definitions & parameters (including inline arrow callbacks)
             func_match = re.search(
                 r"\b(?:function\s+([A-Za-z0-9_$]+)|([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*=>|([A-Za-z0-9_$]+)\s*\(([^)]*)\)\s*\{)",
                 stripped,
             )
+            arrow_params_match = re.search(r"(?:async\s*)?\(([^)]*)\)\s*=>", stripped)
+            raw_params = ""
             if func_match:
                 fname = func_match.group(1) or func_match.group(2) or func_match.group(4)
                 raw_params = func_match.group(3) or func_match.group(5) or ""
@@ -413,23 +442,30 @@ class StaticAnalysisService:
                     fnode_id = f"{rel_path}::{fname}"
                     call_g.add_node(fnode_id, label="METHOD", name=fname, path=rel_path, line=idx)
                     call_g.add_edge(file_node_id, fnode_id, label="CONTAINS")
+            elif arrow_params_match:
+                raw_params = arrow_params_match.group(1) or ""
+
+            if raw_params:
                 for p in re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", raw_params):
-                    if p not in {"string", "number", "boolean", "any", "void", "props"}:
+                    if p not in {"string", "number", "boolean", "any", "void", "props", "unknown"}:
                         pid = f"{rel_path}:param:{p}_{idx}"
                         ast_g.add_node(pid, label="PARAM", name=p, code=p, path=rel_path, line=idx, _layers=["AST"])
                         ast_g.add_edge(stmt_id, pid, label="AST", layer="AST")
                         var_defs[p] = pid
 
-            # Detect assignment LHS & RHS for intra-file data flow
+            # Detect assignment LHS & RHS (supports TS types, destructuring, and member assignments)
             assign_match = re.match(
-                r"^(?:(?:export\s+)?(?:const|let|var)\s+)?(\{[^}]+\}|[A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(.+)$",
+                r"^(?:(?:export\s+)?(?:const|let|var)\s+)?(\{[^}]+\}|\[[^\]]+\]|[A-Za-z_$][A-Za-z0-9_$.]*)(?:\s*:\s*[^=]+)?\s*=\s*(?!=)(.+)$",
                 stripped,
             )
             lhs_vars: list[str] = []
             rhs_text = stripped
-            if assign_match and not stripped.startswith(("if ", "for ", "while ", "return ")):
+            if assign_match and not stripped.startswith(("if ", "if(", "for ", "for(", "while ", "while(", "return ")):
                 lhs_raw, rhs_text = assign_match.group(1), assign_match.group(2)
-                lhs_vars = re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", lhs_raw)
+                if "." in lhs_raw:
+                    lhs_vars = [lhs_raw]
+                else:
+                    lhs_vars = re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", lhs_raw)
 
             # Link previously defined variables referenced in RHS / statement
             referenced_vars = set(re.findall(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b", rhs_text))

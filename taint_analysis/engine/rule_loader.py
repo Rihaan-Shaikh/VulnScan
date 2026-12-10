@@ -61,9 +61,9 @@ class RuleLoader:
         if not code:
             return False
         code_lower = code.lower()
-        # Check named validation keywords first (fast)
+        # Check named validation keywords with word boundaries to avoid false positives (e.g. "checkmark")
         for kw in self._validation_keywords:
-            if kw in code_lower:
+            if re.search(r"\b" + re.escape(kw) + r"\b", code_lower):
                 return True
         # Check regex patterns
         for pattern in self._bound_patterns:

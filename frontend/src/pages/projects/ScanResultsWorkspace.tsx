@@ -2571,6 +2571,27 @@ export default function ScanResultsWorkspace() {
             </Card>
           ) : !taintEvidence?.paths || taintEvidence.paths.length === 0 ? (
             <div className="space-y-4">
+              {taintExplorerData.nodes.length > 0 && (
+                <Card className="p-4 border-border/80 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">
+                        Detected Sources, Sinks &amp; Sanitizers
+                      </h3>
+                      <p className="text-[11px] text-muted-foreground">
+                        No complete source-to-sink propagation path connected these nodes, shown below for inspection.
+                      </p>
+                    </div>
+                  </div>
+                  <GraphExplorer
+                    nodes={taintExplorerData.nodes}
+                    edges={taintExplorerData.edges}
+                    height={420}
+                    defaultDirection="LR"
+                  />
+                </Card>
+              )}
+
               <Card className="p-8 text-center space-y-3 border-border/60">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 opacity-80" />
                 <h3 className="text-sm font-semibold text-foreground">

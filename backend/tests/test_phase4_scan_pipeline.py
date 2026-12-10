@@ -376,6 +376,40 @@ def test_taint_pipeline_detects_tsx_source_to_sink_flow(tmp_path: Path):
     assert len(payload["taint_graph"]["edges"]) >= 1
 
 
+def test_taint_pipeline_detects_consecutive_lines_and_property_sinks(tmp_path: Path):
+    """Verify DFG edges are preserved even when CFG/AST edges exist on consecutive lines or property sinks."""
+    source_dir = tmp_path / "js_src"
+    source_dir.mkdir()
+    (source_dir / "handler.js").write_text(
+        "app.get('/search', (req, res) => {\n"
+        "  const q = req.query.q;\n"
+        "  eval(q);\n"
+        "});\n",
+        encoding="utf-8",
+    )
+
+    workspace = tmp_path / "workspace_js"
+    scan_id = uuid.uuid4()
+    snapshot_id = uuid.uuid4()
+
+    _, cpg = StaticAnalysisService().analyze(
+        source_dir=source_dir,
+        workspace=workspace,
+        scan_id=scan_id,
+        snapshot_id=snapshot_id,
+    )
+    taint_meta = TaintPipelineService().run_taint_analysis(
+        cpg=cpg,
+        workspace=workspace,
+        scan_id=scan_id,
+        snapshot_id=snapshot_id,
+    )
+    payload = json.loads(taint_meta.artifact_path.read_bytes().decode("utf-8"))
+    assert payload["source_count"] >= 1
+    assert payload["sink_count"] >= 1
+    assert len(payload["paths"]) >= 1
+
+
 # ── 6. Scan Cancellation & Retry Tests ───────────────────────
 
 
