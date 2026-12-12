@@ -98,7 +98,7 @@ async def readiness_check():
 
     # 4. Check Celery Worker pool readiness (non-fatal / degraded state reporting)
     try:
-        from backend.app.tasks.celery_app import celery_app
+        from backend.app.workers.celery_app import celery_app
 
         def _check_celery():
             insp = celery_app.control.inspect(timeout=1.0)

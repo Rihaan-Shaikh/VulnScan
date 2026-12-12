@@ -1,16 +1,3 @@
-// ============================================================
-// ScanResultsWorkspace.tsx — Phase 5 Vulnerability Investigation Workspace
-// ============================================================
-// Complete production-grade vulnerability investigation surface:
-// - Top Security & Scan Summary (Critical, High, Medium, Low, Provenance)
-// - Master-Detail Finding Investigation Workspace
-// - Immutable Snapshot Source Code Viewer with syntax highlighting & line markers
-// - AI vs Deterministic Evidence distinction
-// - Taint flow and canonical graph correlation
-// - Finding Lifecycle, Assignment, Comments, and Suppression
-// - Pure backend data with zero fabricated/mock UI values
-// ============================================================
-
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useSearchParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import {

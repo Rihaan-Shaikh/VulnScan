@@ -2,6 +2,8 @@
 # Health & Readiness Endpoint Tests
 # ============================================================
 
+from unittest.mock import MagicMock, patch
+
 import pytest
 from httpx import AsyncClient
 
@@ -36,3 +38,17 @@ async def test_health_readiness_response_structure(client: AsyncClient):
     assert "database" in data["data"]
     assert "redis" in data["data"]
     assert "ready" in data["data"]
+
+
+@pytest.mark.asyncio
+async def test_health_readiness_reports_connected_celery_workers(client: AsyncClient):
+    """Test /health/ready reports workers=connected when Celery inspect ping responds."""
+    mock_inspect = MagicMock()
+    mock_inspect.ping.return_value = {"celery@worker-1": {"ok": "pong"}}
+
+    with patch("backend.app.workers.celery_app.celery_app.control.inspect", return_value=mock_inspect):
+        response = await client.get("/health/ready")
+
+    assert response.status_code in (200, 503)
+    data = response.json()
+    assert data["data"]["workers"] == "connected"
